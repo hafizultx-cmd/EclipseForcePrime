@@ -470,7 +470,7 @@ const getSes=async()=>{try{return (await within(sb.auth.getSession(),4000,{data:
 const TABLES={matches:1,roster:1,settings:1};
 function collection(name){
   if(!TABLES[name])throw new Error('unknown collection');
-  return{onSnapshot(cb,err){
+  return{async get(){const r=await sb.from(name).select('id,data');if(r.error)throw r.error;return{docs:r.data.map(x=>({id:x.id,data:()=>x.data}))}},onSnapshot(cb,err){
     let busy=false,again=false;
     const load=async()=>{if(busy){again=true;return}busy=true;
       try{const r=await sb.from(name).select('id,data');
@@ -1452,7 +1452,7 @@ function fInvite(){
   '<div class="card"><h2><span>What teammates see</span></h2><div class="rows"><div class="row" style="grid-template-columns:minmax(0,1fr)"><div class="t"><b style="white-space:normal">Dashboard, Matches, Calendar, Stats, Roster, AI Coach</b><span style="white-space:normal">Live. A result you save appears on their screens within seconds.</span></div></div><div class="row" style="grid-template-columns:minmax(0,1fr)"><div class="t"><b style="white-space:normal">No Admin console</b><span style="white-space:normal">Only you and anyone you give Editor access to can add matches, results and roster changes.</span></div></div></div><p class="note">Give Editor access only to a co-captain you trust with the data. Use the pill at the top to preview the team view yourself.</p></div></div>';
 }
 function fData(){
-  return '<div class="card glow"><h2><span>Data tools</span></h2><div class="rows"><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>Export matches</b><span>One row per player per game, opens in Excel or Sheets.</span></div><button class="btn" id="expCsv">Download CSV</button></div><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>Sample data preview</b><span>Shows invented matches on every screen of this browser only. Nothing is saved.</span></div><button class="btn gold" id="smpOn">'+(S.sample?'Turn off':'Turn on')+'</button></div></div></div>';
+  return '<div class="card glow"><h2><span>Data tools</span></h2><div class="rows"><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>Export matches</b><span>One row per player per game, opens in Excel or Sheets.</span></div><button class="btn" id="expCsv">Download CSV</button></div><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>Full backup</b><span>Downloads every match, the roster and the hero list as one file. Keep a copy somewhere safe (Drive, WhatsApp to yourself).</span></div><button class="btn pri" id="bkDl" type="button">Download backup</button></div><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>Restore from backup</b><span>'+(S.restore?esc(S.restore.sum)+' Restoring adds or overwrites those items. It never deletes anything.':'Pick a backup file. You will see what is inside before anything is changed.')+'</span></div>'+(S.restore?'<span style="display:flex;gap:6px"><button class="btn gold" id="bkGo" type="button">Confirm restore</button><button class="btn" id="bkNo" type="button">Cancel</button></span>':'<button class="btn" id="bkPick" type="button">Choose file</button>')+'<input type="file" id="bkFile" accept=".json,application/json" hidden></div><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>Sample data preview</b><span>Shows invented matches on every screen of this browser only. Nothing is saved.</span></div><button class="btn gold" id="smpOn">'+(S.sample?'Turn off':'Turn on')+'</button></div></div></div>';
 }
 function renderAdmin(){
   const el=$('#v-admin');
@@ -1703,6 +1703,33 @@ let dtimer=0;
 H.askDelete=async(id,btn)=>{
   if(S.pendingDel!==id){S.pendingDel=id;btn.textContent='Confirm delete';clearTimeout(dtimer);dtimer=setTimeout(()=>{S.pendingDel=null;btn.textContent='Delete'},4000);return}
   S.pendingDel=null;try{await S.db.doc('matches/'+id).delete();H.toast('Match deleted.')}catch(e){H.toast('Could not delete.',1)}};
+
+/* ---------- full backup / restore ---------- */
+H.backupDl=async()=>{
+  if(!S.db||!S.db.collection){H.toast('Storage is not connected.',1);return}
+  try{const out={app:'eclipse-force-prime-os',version:1,exported_at:new Date().toISOString(),tables:{}};
+    for(const t of ['matches','roster','settings']){const sn=await S.db.collection(t).get();out.tables[t]=sn.docs.map(d=>({id:d.id,data:d.data()}))}
+    if(!S.cap.dl){H.toast('Downloads are not available in this view.',1);return}
+    const n=out.tables;await S.cap.dl.save({filename:'efp-backup-'+H.ymd(new Date())+'.json',data:JSON.stringify(out,null,1)});
+    H.toast('Backup saved: '+n.matches.length+' matches, '+n.roster.length+' players, '+n.settings.length+' setting(s).')}
+  catch(e){if(!e||e.code!=='declined')H.toast('Could not create the backup.',1)}};
+H.backupRead=async f=>{
+  try{const j=JSON.parse(await f.text());
+    if(!j||j.app!=='eclipse-force-prime-os'||!j.tables)throw 0;
+    const ok=t=>Array.isArray(j.tables[t])?j.tables[t].filter(x=>x&&typeof x.id==='string'&&x.id&&x.data&&typeof x.data==='object'):[];
+    const m=ok('matches'),r=ok('roster'),st=ok('settings');
+    S.restore={m,r,st,sum:'File holds '+m.length+' matches, '+r.length+' players and '+st.length+' setting(s), exported '+String(j.exported_at||'').slice(0,10)+'.'};
+  }catch(e){S.restore=null;H.toast('That is not a valid Eclipse Force Prime backup file.',1)}
+  H.renderAdmin()};
+H.backupGo=async()=>{
+  const R=S.restore;if(!R)return;if(!S.db||!S.canWrite){H.toast('Storage is not connected.',1);return}
+  try{for(const x of R.m)await S.db.doc('matches/'+x.id).set(x.data);for(const x of R.r)await S.db.doc('roster/'+x.id).set(x.data);for(const x of R.st)await S.db.doc('settings/'+x.id).set(x.data);
+    S.restore=null;H.toast('Restored '+R.m.length+' matches, '+R.r.length+' players.')}
+  catch(e){H.toast('Restore stopped part-way. Check you are signed in, then try again.',1)}
+  H.renderAdmin()};
+document.addEventListener('click',e=>{const t=e.target&&e.target.id;
+  if(t==='bkDl')H.backupDl();else if(t==='bkPick'){const f=$('#bkFile');if(f)f.click()}else if(t==='bkGo')H.backupGo();else if(t==='bkNo'){S.restore=null;H.renderAdmin()}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='bkFile'&&e.target.files[0])H.backupRead(e.target.files[0])});
 H.exportCsv=async()=>{
   const rows=[['Date','Day','Type','Event','Opponent','BO','Game','Result','Minutes','Player','Role','Hero','K','D','A','MVP']];
   ordered().forEach(m=>(m.games||[]).forEach((g,i)=>players().forEach(p=>{const s=(g.st||{})[p.id];if(!s)return;rows.push([m.date,H.dayName(m.date),m.type==='comp'?'Competition':'Scrim',m.event||'',m.opp||'',m.bo,i+1,g.res==='W'?'Win':'Loss',g.min||'',p.name,p.role,s.h||'',num(s.k),num(s.d),num(s.a),g.mvp===p.id?'Yes':''])})));
