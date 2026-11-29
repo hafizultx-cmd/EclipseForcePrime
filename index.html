@@ -501,7 +501,23 @@ const downloads={async save(r){
   const b=r.data instanceof Blob?r.data:new Blob([r.data],{type:'application/octet-stream'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=r.filename;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);return{status:'saved'}}};
-window.claude={use:async n=>n==='db'?{collection,doc}:n==='user'?user:n==='downloads'?downloads:null};
+
+/* Claude access for admins (screenshot scan, AI coach) via the claude-scan Edge Function. The API key stays in Supabase. */
+const MSG={not_signed_in:'Sign in as admin first (top right).',not_admin:'Only the admin account can use this.',not_configured:'Not set up yet: the Anthropic API key has not been added in Supabase.',bad_key:'The Anthropic API key was rejected. Check the key in Supabase secrets.',billing_or_request:'Anthropic refused the request (usually no credit left on the API account).',rate_limited:'Too many requests. Try again in a minute.',upstream_timeout:'Claude took too long. Try again.',upstream_error:'Claude is not available right now. Try again.',bad_image:'That image could not be used. Use a PNG or JPG screenshot.',invalid_json:'Could not read that screenshot. Try a clearer full-screen scoreboard.'};
+const fail=(code,extra)=>{const e=Object.assign(new Error(MSG[code]||'Request failed'),{code,siteMsg:MSG[code]||'Request failed. Try again.'},extra||{});return e};
+function prepImage(f){return new Promise((ok,no)=>{const fr=new FileReader();fr.onerror=()=>no(fail('bad_image'));fr.onload=()=>{const im=new Image();im.onerror=()=>no(fail('bad_image'));im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.88).split(',')[1])};im.src=fr.result};fr.readAsDataURL(f)})}
+async function aiCall(prompt,opts){
+  opts=opts||{};
+  const ses=(await sb.auth.getSession()).data.session;if(!ses)throw fail('not_signed_in');
+  let image;const im=[].concat(opts.images||[]).filter(Boolean)[0];if(im)image={media_type:'image/jpeg',data:await prepImage(im)};
+  const r=await sb.functions.invoke('claude-scan',{body:{prompt,image}});
+  if(r.error){let code='upstream_error';try{const b=await r.error.context.json();code=b.error||code}catch(e){}throw fail(code)}
+  if(opts.signal&&opts.signal.aborted)throw{code:'cancelled'};
+  const t=r.data&&r.data.text;if(typeof t!=='string')throw fail('upstream_error');return t}
+const sample=Object.assign(async(prompt,opts)=>{const text=await aiCall(prompt,opts);opts&&opts.onText&&opts.onText({text,delta:text});return{text,truncated:false}},{
+  limits:async()=>({images:true}),
+  json:async(prompt,opts)=>{const t=await aiCall(prompt,opts),a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw fail('invalid_json');try{return JSON.parse(t.slice(a,b+1))}catch(e){throw fail('invalid_json')}}});
+window.claude={use:async n=>n==='db'?{collection,doc}:n==='user'?user:n==='downloads'?downloads:n==='sample'?sample:null};
 
 /* ---- admin sign-in UI ---- */
 const css=document.createElement('style');
@@ -1523,7 +1539,7 @@ async function scanShot(file){
     notes.push('Highlighted fields were unclear or guessed. Check them against your screenshot, then save.');
     S.flags=S.flags||{};S.flags[gi]=fl;S.notes=S.notes||{};S.notes[gi]=notes.join(' ');
     H.toast('Filled from the screenshot. Check the highlighted fields.');
-  }catch(x){H.toast(x&&x.code==='not_granted'?'Claude access was not allowed for this page.':x&&x.code==='rate_limited'?'Too many requests. Try again in a minute.':x&&x.code==='invalid_json'?'Could not read that screenshot. Try a clearer full-screen scoreboard.':'Screenshot reading failed. Try again.',1)}
+  }catch(x){H.toast(x&&x.siteMsg?x.siteMsg:x&&x.code==='not_granted'?'Claude access was not allowed for this page.':x&&x.code==='rate_limited'?'Too many requests. Try again in a minute.':x&&x.code==='invalid_json'?'Could not read that screenshot. Try a clearer full-screen scoreboard.':'Screenshot reading failed. Try again.',1)}
   finally{S.scanning=false;renderAdmin()}
 }
 function wire(el){
@@ -1767,7 +1783,7 @@ function renderCoach(){
     else{q=$('#aiQ').value.trim();if(!q){H.toast('Type a question first.',1);return}}
     ctl=new AbortController();out.classList.add('busy');out.textContent='Thinking...';stop.hidden=false;
     try{await S.cap.ai(RULES+'\n\nTEAM DATA (JSON):\n'+summary()+'\n\nREQUEST: '+q,{signal:ctl.signal,cache:false,onText:({text})=>{out.classList.remove('busy');out.textContent=text}})}
-    catch(x){out.classList.remove('busy');if(x&&x.text)out.textContent=x.text;else if(x&&x.code==='cancelled')out.textContent='Stopped.';else out.textContent=(x&&x.code==='not_granted')?'Claude access was not allowed for this page.':(x&&x.code==='rate_limited')?'Too many requests. Try again in a minute.':'The coach could not answer. Try again.'}
+    catch(x){out.classList.remove('busy');if(x&&x.text)out.textContent=x.text;else if(x&&x.code==='cancelled')out.textContent='Stopped.';else out.textContent=(x&&x.siteMsg)?x.siteMsg:(x&&x.code==='not_granted')?'Claude access was not allowed for this page.':(x&&x.code==='rate_limited')?'Too many requests. Try again in a minute.':'The coach could not answer. Try again.'}
     finally{out.classList.remove('busy');stop.hidden=true}
   };
 }
