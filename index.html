@@ -505,15 +505,15 @@ window.claude={use:async n=>n==='db'?{collection,doc}:n==='user'?user:n==='downl
 
 /* ---- admin sign-in UI ---- */
 const css=document.createElement('style');
-css.textContent='#siteAuth{position:fixed;left:12px;bottom:12px;z-index:90;display:flex;gap:6px;flex-wrap:wrap}@media (max-width:860px){#siteAuth{position:absolute;left:auto;right:max(16px,env(safe-area-inset-right,0px));bottom:auto;top:calc(4px + env(safe-area-inset-top,0px));gap:3px;display:grid;grid-template-columns:auto auto;justify-content:end;justify-items:stretch}#siteAuth #authBtn{grid-column:1/3}#siteAuth .ml{display:none}#musicPanel{bottom:calc(74px + env(safe-area-inset-bottom,0px))}#siteAuth button{font-size:9px;padding:4px 9px;letter-spacing:.08em}}'+
+css.textContent='#siteAuth{position:fixed;left:12px;bottom:12px;z-index:90;display:flex;gap:6px;flex-wrap:wrap}@media (max-width:860px){#siteAuth{position:absolute;left:auto;right:max(16px,env(safe-area-inset-right,0px));bottom:auto;top:calc(4px + env(safe-area-inset-top,0px));gap:3px;flex-direction:column;align-items:flex-end}#siteAuth button{font-size:9px;padding:4px 9px;letter-spacing:.08em}}'+
 '#siteAuth button{font:600 11px/1 inherit;letter-spacing:.12em;text-transform:uppercase;color:var(--silver,#d5dcea);background:rgba(10,16,32,.75);border:1px solid var(--line2,rgba(120,165,255,.3));border-radius:99px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(8px)}'+
 '#siteAuth button:hover{border-color:var(--blue,#3da5ff);color:#fff}'+
 '#authBox{position:fixed;inset:0;z-index:400;display:none;place-items:center;background:rgba(2,4,10,.82);backdrop-filter:blur(8px);padding:16px}#authBox.on{display:grid}'+
 '#authBox .sheet{width:min(380px,100%);background:var(--panel,#0b1224);border:1px solid var(--line2,rgba(120,165,255,.3));border-radius:18px;padding:22px;display:grid;gap:12px;box-shadow:0 20px 70px rgba(0,0,0,.6)}'+
 '#authBox h3{margin:0;font-size:14px;letter-spacing:.16em;text-transform:uppercase}#authBox .msg{font-size:12px;min-height:16px;color:var(--mute,#8d9bbd)}#authBox .msg.err{color:var(--loss,#ff5a6e)}';
-css.textContent+='#musicPanel{position:fixed;right:10px;width:176px;bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:95;display:none;opacity:.88;line-height:0}#musicPanel.on{display:block}#musicPanel iframe{border:0;border-radius:10px;background:#000;display:block;width:176px;height:99px;box-shadow:0 8px 30px rgba(0,0,0,.6)}#musicPanel a{display:block;margin-top:3px;font:10px/1.2 inherit;color:var(--mute,#8d9bbd);text-align:right;line-height:1.2}#siteAuth #musicBtn.on{border-color:var(--blue,#3da5ff);color:#fff}';
+
 document.head.appendChild(css);
-const wrap=document.createElement('div');wrap.id='siteAuth';wrap.innerHTML='<button type="button" id="authBtn">Admin sign-in</button><button type="button" id="musicBtn" title="Team music (YouTube)" aria-label="Team music">♪<span class="ml"> Music</span></button><button type="button" id="viewBtn" title="Switch between Auto, Phone and Desktop layout"></button>';
+const wrap=document.createElement('div');wrap.id='siteAuth';wrap.innerHTML='<button type="button" id="authBtn">Admin sign-in</button><button type="button" id="viewBtn" title="Switch between Auto, Phone and Desktop layout"></button>';
 const box=document.createElement('div');box.id='authBox';box.setAttribute('role','dialog');box.setAttribute('aria-label','Admin sign-in');
 box.innerHTML='<form class="sheet" id="authForm"><h3 id="authTitle">Admin sign-in</h3><div class="field"><label for="au_e">Email</label><input id="au_e" type="email" autocomplete="username" required></div><div class="field"><label for="au_p">Password</label><input id="au_p" type="password" minlength="8" autocomplete="current-password" required></div><div class="msg" id="authMsg" role="status"></div><div class="mact" style="margin:0"><button class="btn pri" id="authGo" type="submit">Sign in</button><button class="btn" id="authMode" type="button">Create account</button><button class="btn" id="authX" type="button">Close</button></div><p class="note" style="margin:0">Only approved admin emails can change data. Everyone else sees the read-only team view.</p></form>';
 let mode='in';
@@ -527,19 +527,6 @@ function mount(){
   document.body.appendChild(wrap);document.body.appendChild(box);refreshBtn();
   showInstall();
 
-  const mb=wrap.querySelector('#musicBtn'),VID='mX7jybOisas',YT='https://youtu.be/mX7jybOisas';let mp=null,mOn=false;
-  const mget=()=>{try{return localStorage.getItem('efp_mus')!=='0'}catch(e){return true}},mset=v=>{try{localStorage.setItem('efp_mus',v?'1':'0')}catch(e){}};
-  function mPlay(){
-    if(!mp){mp=document.createElement('div');mp.id='musicPanel';
-      mp.innerHTML='<iframe title="Team music" width="176" height="99" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><a href="'+YT+'" target="_blank" rel="noopener">Not playing? Open on YouTube ↗</a>';document.body.appendChild(mp)}
-    mp.querySelector('iframe').src='https://www.youtube-nocookie.com/embed/'+VID+'?autoplay=1&loop=1&playlist='+VID+'&rel=0&playsinline=1';
-    mp.classList.add('on');mb.classList.add('on');mOn=true}
-  function mStop(){if(mp){mp.querySelector('iframe').src='about:blank';mp.classList.remove('on')}mb.classList.remove('on');mOn=false}
-  mb.onclick=()=>{if(mOn){mStop();mset(false)}else{mset(true);mPlay()}};
-  // background music: starts on the first tap/key after the intro (browsers block sound before a tap)
-  if(mget()){const go=()=>{removeEventListener('pointerdown',go,true);removeEventListener('keydown',go,true);
-      const w=()=>{const bt=document.getElementById('boot');if(!mget()||mOn)return;if(!bt||bt.classList.contains('out')||bt.classList.contains('gone'))mPlay();else setTimeout(w,400)};w()};
-    addEventListener('pointerdown',go,true);addEventListener('keydown',go,true)}
   const vb=wrap.querySelector('#viewBtn');vb.textContent=VL[VM];vb.onclick=cycleView;
   wrap.querySelector('#authBtn').onclick=async()=>{const s=await getSes();if(s){try{await within(sb.auth.signOut(),3000,null)}catch(e){}location.reload()}else{setMode('in');box.classList.add('on');box.querySelector('#au_e').focus()}};
   box.querySelector('#authX').onclick=()=>box.classList.remove('on');
