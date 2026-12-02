@@ -391,6 +391,13 @@ input.chk,select.chk{border-color:var(--warn)!important;box-shadow:0 0 0 3px rgb
 .lab-game{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,rgba(120,165,255,.15));font-size:13px}.lab-game .lh{flex:1 1 200px;min-width:0}.lab-game .ln{flex-basis:100%;color:var(--mute);font-size:12px}.lab-game .lg{color:var(--mute);font-size:12px}
 @media (max-width:560px){.lab-slot{grid-template-columns:1fr 1fr}.lab-slot .lab-flex{grid-column:1/-1}.lab-slot label{grid-column:1/-1}}
 .lab-flex{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--silver,#d5dcea);white-space:nowrap;letter-spacing:0;text-transform:none}.lab-flex input{width:auto}
+.lab-ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line2,rgba(120,165,255,.3));color:var(--blue,#3da5ff);font-size:18px;background:rgba(61,165,255,.08)}
+.lab-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;line-height:1}.lab-chips .tag{font-size:9px;padding:2px 7px}
+.lab-gh{margin:18px 2px 8px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+.lab-sec{margin-top:16px;padding-top:14px;border-top:1px solid var(--line,rgba(120,165,255,.15))}.lab-sec h3{margin:0 0 10px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--silver,#d5dcea)}
+.lab-h{margin:12px 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.lab-exp .mhead{grid-template-columns:auto minmax(0,1fr) auto auto}
+@media (max-width:860px){.lab-exp .mhead{grid-template-columns:auto minmax(0,1fr) auto}.lab-exp .mhead .tg{display:none}}
 </style>
 <div id="sweep"></div><div id="curring"></div>
 <style>
@@ -1422,7 +1429,7 @@ function evalT(t){
     if(ct.n)lines.push('Counter-picked by the enemy: '+ct.w+' W / '+(ct.n-ct.w)+' L'+(nc.n?'. Not countered: '+nc.w+' W / '+(nc.n-nc.w)+' L.':'.'));
     else if(nc.n)lines.push('No counter-pick was logged against this draft in these games.');
     if(recurring.length)lines.push('Enemy heroes you lost to more than once: '+recurring.slice(0,4).map(e=>e.h+' ('+e.l+')').join(', ')+'.');
-    if(n<10)lines.push('Small sample: '+n+' games is an early signal only. Reaching 10 to 20 games gives a firmer answer.');else if(n<20)lines.push('Moderate sample ('+n+' games). 20 or more games gives a firmer answer.');else lines.push('Solid sample ('+n+' games).');
+    if(n<10)lines.push('Small sample: '+n+(n===1?' game is':' games is')+' an early signal only. Reaching 10 to 20 games gives a firmer answer.');else if(n<20)lines.push('Moderate sample ('+n+' games). 20 or more games gives a firmer answer.');else lines.push('Solid sample ('+n+' games).');
   }
   return{n,w,l,wr,ci,target,need,key,flex,lines,enemy,counters,recurring,ct:by(g=>g.ct===true),nc:by(g=>g.ct===false)};
 }
@@ -1430,41 +1437,51 @@ const dname=d=>d.flex?'Flexible'+(d.pool&&d.pool.length?' ('+d.pool.map(esc).joi
 const chips=t=>(t.draft||[]).map(d=>'<span class="tag">'+esc(d.role?d.role+': ':'')+dname(d)+(d.player?' · '+esc(d.player):'')+'</span>').join(' ');
 const hl=()=>'<datalist id="heroDL">'+(H.HEROES||[]).map(h=>'<option value="'+esc(h)+'"></option>').join('')+'</datalist>';
 const badge=k=>k?'<span class="lbadge" style="--bc:'+VER[k].c+'">'+VER[k].t+'</span>':'<span class="lbadge" style="--bc:#8d9bbd">No games yet</span>';
-function listHtml(){
-  const L=all(),adm=S.canWrite;
-  return '<div class="card glow"><h2><span>Meta lab</span>'+(adm?'<button class="btn pri sm" data-lab="new" type="button">New experiment</button>':'')+'</h2>'+
-   '<p class="note" style="margin:0 0 14px">Test a fixed hero draft in rank, log each game, then see whether the draft is relevant. Results are public to the team, only the admin can edit.</p>'+
-   (L.length?L.map(t=>{const e=evalT(t);return '<div class="row lab-card" data-lab="open" data-id="'+esc(t.id)+'" role="button" tabindex="0"><div class="t"><b>'+esc(t.name)+'</b><span>'+chips(t)+'</span></div><div class="lr"><div style="font-size:12px;color:var(--mute)">'+(e.target>0?e.n+' / '+e.target+' games':e.n+' games · unlimited')+(t.status==='done'?' · finished':'')+'</div>'+(e.n?'<b style="font-size:20px">'+pc(e.wr)+'%</b>':'')+badge(e.key)+'</div></div>'}).join(''):'<div class="empty-lab">No experiments yet.'+(adm?' Tap New experiment to create the first one.':'')+'</div>')+'</div>'+compareHtml(L);
-}
 function compareHtml(L){
   if(L.length<2)return '';
   const R=L.map(t=>({t,e:evalT(t)})).sort((a,b)=>(b.e.n>0)-(a.e.n>0)||(b.e.wr||0)-(a.e.wr||0)||b.e.n-a.e.n);
   const wl=x=>x.n?x.w+'-'+(x.n-x.w)+' ('+pc(x.w/x.n)+'%)':'-';
   return '<div class="card glow"><h2><span>Compare experiments</span></h2><div class="tw"><table><thead><tr><th>Experiment</th><th>Games</th><th>Win rate</th><th>Likely range</th><th>Countered</th><th>Not countered</th><th>Verdict</th></tr></thead><tbody>'+R.map(({t,e})=>'<tr><td>'+esc(t.name)+'</td><td>'+e.n+'</td><td>'+(e.n?pc(e.wr)+'%':'-')+'</td><td>'+(e.n?pc(e.ci.lo)+'-'+pc(e.ci.hi)+'%':'-')+'</td><td>'+wl(e.ct)+'</td><td>'+wl(e.nc)+'</td><td>'+(e.key?VER[e.key].t:'-')+'</td></tr>').join('')+'</tbody></table></div><p class="note">Sorted by win rate. Compare only experiments with a similar number of games: a draft with 5 games and a draft with 40 games are not equally trustworthy. Overlapping likely ranges mean the difference may just be luck.</p></div>';
 }
-function newHtml(){
+const lab_o=()=>{const l=lab();return l.open||(l.open={})};
+function formHtml(){
   const P=(H.players?H.players():[]).filter(p=>p.name);
-  const rows=ROLES.map((r,i)=>'<div class="lab-slot"><label>'+r+'</label><input data-ls="hero" data-i="'+i+'" list="heroDL" placeholder="Hero (flexible: optional pool, comma separated)" autocomplete="off"><select data-ls="player" data-i="'+i+'"><option value="">Player (optional)</option>'+P.map(p=>'<option>'+esc(p.name)+'</option>').join('')+'</select><label class="lab-flex"><input type="checkbox" data-ls="flex" data-i="'+i+'"> Flexible</label></div>').join('');
-  return hl()+'<div class="card glow"><h2><span>New experiment</span><button class="btn sm" data-lab="back" type="button">Cancel</button></h2>'+
-   '<div class="field"><label for="lab_name">Name</label><input id="lab_name" maxlength="60" placeholder="e.g. Mythic glory early-game dive draft"></div>'+
-   '<div class="field" style="margin-top:10px"><label for="lab_hyp">What do you expect? (hypothesis)</label><textarea id="lab_hyp" rows="2" maxlength="240" placeholder="e.g. This draft wins by snowballing early. It should hold even if the enemy counters it."></textarea></div>'+
-   '<div class="field" style="margin-top:10px"><label for="lab_target">Games to play</label><select id="lab_target" style="max-width:220px"><option value="0">Unlimited (keep logging)</option><option value="5">5 games</option><option value="10">10 games</option><option value="20">20 games</option></select></div>'+
+  const rows=ROLES.map((r,i)=>'<div class="lab-slot"><label>'+r+'</label><input data-ls="hero" data-i="'+i+'" list="heroDL" placeholder="Hero (flexible: optional pool, comma separated)" autocomplete="off" aria-label="'+r+' hero"><select data-ls="player" data-i="'+i+'" aria-label="'+r+' player"><option value="">Player (optional)</option>'+P.map(p=>'<option>'+esc(p.name)+'</option>').join('')+'</select><label class="lab-flex"><input type="checkbox" data-ls="flex" data-i="'+i+'"> Flexible</label></div>').join('');
+  return '<div class="card glow lab-new"><h2><span>New experiment</span><button class="btn sm" data-lab="newclose" type="button">Cancel</button></h2>'+
+   '<div class="field"><label>Name</label><input data-q="name" maxlength="60" placeholder="e.g. Mythic glory early-game dive draft"></div>'+
+   '<div class="field" style="margin-top:10px"><label>What do you expect? (hypothesis)</label><textarea data-q="hyp" rows="2" maxlength="240" placeholder="e.g. This draft wins by snowballing early. It should hold even if the enemy counters it."></textarea></div>'+
+   '<div class="field" style="margin-top:10px"><label>Games to play</label><select data-q="target" style="max-width:220px"><option value="0">Unlimited (keep logging)</option><option value="5">5 games</option><option value="10">10 games</option><option value="20">20 games</option></select></div>'+
    '<div style="margin:14px 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)">Draft: fixed hero per lane, or tick Flexible if that lane can use different heroes</div>'+rows+
    '<div class="mact" style="margin-top:14px"><button class="btn pri" data-lab="create" type="button">Create experiment</button></div></div>';
 }
-function detailHtml(t){
+function bodyHtml(t){
   const e=evalT(t),adm=S.canWrite,v=e.key?VER[e.key]:null,goal=e.target>0?e.target:([5,10,20,30,50,100,200].find(m=>m>e.n)||e.n),pct=Math.min(100,Math.round(e.n/goal*100));
-  const gl=(t.games||[]).slice().reverse().map((g,i,a)=>'<div class="lab-game"><b style="color:'+(g.res==='W'?'#3ddc97':'#ff6b6b')+'">'+(g.res==='W'?'WIN':'LOSS')+'</b><span class="lg">'+((t.games||[]).length-i)+'. '+esc(g.d||'')+'</span><span class="lh">'+(g.en&&g.en.length?'vs '+g.en.map(esc).join(', '):'Enemy draft not logged')+'</span>'+(g.ct===true?'<span class="tag">Countered'+(g.cth&&g.cth.length?': '+g.cth.map(esc).join(', '):'')+'</span>':g.ct===false?'<span class="tag" style="color:var(--mute)">No counter</span>':'')+(g.fx&&Object.keys(g.fx).length?'<span class="tag" style="color:var(--blue)">Played: '+Object.keys(g.fx).map(r=>esc(r)+' '+esc(g.fx[r])).join(', ')+'</span>':'')+(g.note?'<span class="ln">'+esc(g.note)+'</span>':'')+(adm?'<button class="btn sm bad" data-lab="delgame" data-gid="'+esc(g.id)+'" type="button">Remove</button>':'')+'</div>').join('');
+  const gl=(t.games||[]).slice().reverse().map((g,i)=>'<div class="lab-game"><b style="color:'+(g.res==='W'?'#3ddc97':'#ff6b6b')+'">'+(g.res==='W'?'WIN':'LOSS')+'</b><span class="lg">'+((t.games||[]).length-i)+'. '+esc(g.d||'')+'</span><span class="lh">'+(g.en&&g.en.length?'vs '+g.en.map(esc).join(', '):'Enemy draft not logged')+'</span>'+(g.ct===true?'<span class="tag">Countered'+(g.cth&&g.cth.length?': '+g.cth.map(esc).join(', '):'')+'</span>':g.ct===false?'<span class="tag" style="color:var(--mute)">No counter</span>':'')+(g.fx&&Object.keys(g.fx).length?'<span class="tag" style="color:var(--blue)">Played: '+Object.keys(g.fx).map(r=>esc(r)+' '+esc(g.fx[r])).join(', ')+'</span>':'')+(g.note?'<span class="ln">'+esc(g.note)+'</span>':'')+(adm?'<button class="btn sm bad" data-lab="delgame" data-gid="'+esc(g.id)+'" type="button">Remove</button>':'')+'</div>').join('');
   const er=e.enemy.length?'<div class="tw"><table><thead><tr><th>Enemy hero</th><th>Seen</th><th>Our W</th><th>Our L</th></tr></thead><tbody>'+e.enemy.map(x=>'<tr><td>'+esc(x.h)+'</td><td>'+x.n+'</td><td>'+x.w+'</td><td>'+x.l+'</td></tr>').join('')+'</tbody></table></div><p class="note">One or two games against a hero is a story, not a pattern.</p>':'<p class="note">Log the enemy heroes in each game to see which ones beat this draft.</p>';
-  const form=adm&&t.status!=='done'?hl()+'<div class="card"><h2><span>Log a game</span></h2><div class="field"><label for="lg_d">Date</label><input id="lg_d" type="date" value="'+esc(H.ymd(new Date()))+'" style="max-width:170px"></div><div style="margin:12px 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)">Enemy draft (all 5 required)</div><div class="lab-en">'+[0,1,2,3,4].map(i=>'<input data-eh list="heroDL" placeholder="Hero '+(i+1)+'" autocomplete="off">').join('')+'</div>'+((t.draft||[]).filter(d=>d.flex).length?'<div style="margin:12px 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)">Hero you played in each flexible lane</div><div class="lab-en">'+(t.draft||[]).filter(d=>d.flex).map(d=>'<input data-fx="'+esc(d.role)+'" list="heroDL" placeholder="'+esc(d.role)+' hero" autocomplete="off">').join('')+'</div>':'')+'<div class="lab-slot" style="margin-top:12px"><label>Counter</label><select id="lg_ct"><option value="">Choose...</option><option value="no">No counter-pick</option><option value="yes">Enemy countered our draft</option></select><input id="lg_cth" list="heroDL" placeholder="Counter hero (optional)" autocomplete="off"></div><div class="field" style="margin-top:10px"><label for="lg_note">Note (optional)</label><input id="lg_note" maxlength="120" placeholder="What decided the game?"></div><div class="mact" style="margin-top:12px"><button class="btn pri" data-lab="addgame" data-res="W" type="button">Log WIN</button><button class="btn bad" data-lab="addgame" data-res="L" type="button">Log LOSS</button></div></div>':'';
+  const fxs=(t.draft||[]).filter(d=>d.flex);
+  const form=adm&&t.status!=='done'?'<div class="lab-sec lab-form"><h3>Add result</h3><div class="field"><label>Date</label><input data-q="d" type="date" value="'+esc(H.ymd(new Date()))+'" style="max-width:170px"></div><div class="lab-h">Enemy draft (all 5 required)</div><div class="lab-en">'+[0,1,2,3,4].map(i=>'<input data-eh list="heroDL" placeholder="Hero '+(i+1)+'" autocomplete="off" aria-label="Enemy hero '+(i+1)+'">').join('')+'</div>'+
+    (fxs.length?'<div class="lab-h">Hero you played in each flexible lane</div><div class="lab-en">'+fxs.map(d=>'<input data-fx="'+esc(d.role)+'" list="heroDL" placeholder="'+esc(d.role)+' hero" autocomplete="off" aria-label="'+esc(d.role)+' hero played">').join('')+'</div>':'')+
+    '<div class="lab-slot" style="margin-top:12px"><label>Counter</label><select data-q="ct" aria-label="Counter-picked?"><option value="">Choose...</option><option value="no">No counter-pick</option><option value="yes">Enemy countered our draft</option></select><input data-q="cth" list="heroDL" placeholder="Counter hero (optional)" autocomplete="off"></div><div class="field" style="margin-top:10px"><label>Note (optional)</label><input data-q="note" maxlength="120" placeholder="What decided the game?"></div><div class="mact" style="margin-top:12px"><button class="btn pri" data-lab="addgame" data-res="W" type="button">Log WIN</button><button class="btn bad" data-lab="addgame" data-res="L" type="button">Log LOSS</button></div></div>':'';
   const adminBtns=adm?'<div class="mact" style="margin-top:12px">'+(t.status==='done'?'<button class="btn sm" data-lab="reopen" type="button">Reopen</button>':'<button class="btn sm" data-lab="done" type="button">Mark finished</button>')+(lab().confirmDel===t.id?'<button class="btn sm bad" data-lab="delete" type="button">Tap again to delete</button>':'<button class="btn sm bad" data-lab="delete" type="button">Delete experiment</button>')+'</div>':'';
-  return '<div class="card glow"><h2><span>'+esc(t.name)+'</span><button class="btn sm" data-lab="back" type="button">All experiments</button></h2><div style="margin-bottom:8px">'+chips(t)+'</div>'+(t.hyp?'<p class="note" style="margin:0 0 12px"><b>Expectation:</b> '+esc(t.hyp)+'</p>':'')+
-   '<div class="lab-prog"><div style="width:'+pct+'%"></div></div><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:6px 0 14px"><span>'+(e.target>0?e.n+' of '+e.target+' games':e.n+' games · unlimited · next milestone '+goal)+'</span><span>'+(t.status==='done'?'Finished':'Active')+'</span></div>'+
-   '<div class="lab-stats"><div><small>Win rate</small><b>'+(e.n?pc(e.wr)+'%':'-')+'</b></div><div><small>Record</small><b>'+e.w+'W '+e.l+'L</b></div><div><small>Likely range</small><b>'+(e.n?pc(e.ci.lo)+'-'+pc(e.ci.hi)+'%':'-')+'</b></div></div>'+adminBtns+'</div>'+
-   '<div class="card glow"><h2><span>Is it relevant?</span>'+badge(e.key)+'</h2>'+(v?'<p style="margin:0 0 10px;font-weight:600">'+esc(v.s)+'</p>':'<p class="note">Log your first game to start the analysis.</p>')+(e.lines.length?'<ul class="lab-ul">'+e.lines.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+'</div>'+
-   form+((t.draft||[]).some(d=>d.flex)?'<div class="card"><h2><span>Flexible lanes</span></h2>'+(e.flex.length?'<div class="tw"><table><thead><tr><th>Lane</th><th>Hero played</th><th>Games</th><th>Win</th><th>Loss</th><th>Win rate</th></tr></thead><tbody>'+e.flex.map(x=>'<tr><td>'+esc(x.role)+'</td><td>'+esc(x.h)+'</td><td>'+x.n+'</td><td>'+x.w+'</td><td>'+x.l+'</td><td>'+pc(x.w/x.n)+'%</td></tr>').join('')+'</tbody></table></div><p class="note">Shows which hero worked in each flexible lane. Small counts are anecdotes, not proof.</p>':'<p class="note">Log games to see which hero worked in each flexible lane.</p>')+'</div>':'')+'<div class="card"><h2><span>Enemy drafts</span></h2>'+er+'</div><div class="card"><h2><span>Game log</span></h2>'+(gl||'<p class="note">No games logged yet.</p>')+'</div>';
+  return (t.hyp?'<p class="note" style="margin:12px 0 0"><b>Expectation:</b> '+esc(t.hyp)+'</p>':'')+
+   '<div class="lab-prog" style="margin-top:12px"><div style="width:'+pct+'%"></div></div><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin:6px 0 12px"><span>'+(e.target>0?e.n+' of '+e.target+' games':e.n+(e.n===1?' game':' games')+' · unlimited · next milestone '+goal)+'</span><span>'+(t.status==='done'?'Finished':'Live')+'</span></div>'+
+   '<div class="lab-stats"><div><small>Win rate</small><b>'+(e.n?pc(e.wr)+'%':'-')+'</b></div><div><small>Record</small><b>'+e.w+'W '+e.l+'L</b></div><div><small>Likely range</small><b>'+(e.n?pc(e.ci.lo)+'-'+pc(e.ci.hi)+'%':'-')+'</b></div></div>'+
+   '<div class="lab-sec"><h3>Is it relevant? '+badge(e.key)+'</h3>'+(v?'<p style="margin:0 0 10px;font-weight:600">'+esc(v.s)+'</p>':'<p class="note">Log your first game to start the analysis.</p>')+(e.lines.length?'<ul class="lab-ul">'+e.lines.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+'</div>'+
+   form+
+   (fxs.length?'<div class="lab-sec"><h3>Flexible lanes</h3>'+(e.flex.length?'<div class="tw"><table><thead><tr><th>Lane</th><th>Hero played</th><th>Games</th><th>Win</th><th>Loss</th><th>Win rate</th></tr></thead><tbody>'+e.flex.map(x=>'<tr><td>'+esc(x.role)+'</td><td>'+esc(x.h)+'</td><td>'+x.n+'</td><td>'+x.w+'</td><td>'+x.l+'</td><td>'+pc(x.w/x.n)+'%</td></tr>').join('')+'</tbody></table></div><p class="note">Shows which hero worked in each flexible lane. Small counts are anecdotes, not proof.</p>':'<p class="note">Log games to see which hero worked in each flexible lane.</p>')+'</div>':'')+
+   '<div class="lab-sec"><h3>Enemy drafts</h3>'+er+'</div><div class="lab-sec"><h3>Game log</h3>'+(gl||'<p class="note">No games logged yet.</p>')+'</div>'+adminBtns;
 }
-function labHtml(){const l=lab();if(l.view==='new'&&S.canWrite)return newHtml();const t=l.view&&l.view!=='list'&&l.view!=='new'?(S.tryouts||[]).find(x=>x.id===l.view):null;return t?detailHtml(t):listHtml()}
+function cardHtml(t){
+  const e=evalT(t),open=!!lab_o()[t.id];
+  return '<div class="card match lab-exp'+(open?' open':'')+'" data-id="'+esc(t.id)+'"><button class="mhead" data-lab="tog" type="button" aria-expanded="'+open+'"><span class="lab-ic" aria-hidden="true">'+(t.status==='done'?'✓':'◈')+'</span><div class="t" style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t.name)+'</b><span class="lab-chips">'+chips(t)+'</span></div><div class="tg" style="display:flex;gap:6px"><span class="tag">'+(e.target>0?e.n+' / '+e.target:e.n+(e.n===1?' game':' games'))+'</span><span class="tag" style="color:'+(t.status==='done'?'var(--mute)':'#3ddc97')+'">'+(t.status==='done'?'Finished':'Live')+'</span></div><div style="text-align:right;display:grid;gap:4px;justify-items:end">'+(e.n?'<b style="font-size:18px">'+pc(e.wr)+'%</b>':'')+badge(e.key)+'</div></button><div class="mbody">'+bodyHtml(t)+'</div></div>';
+}
+function labHtml(){
+  const adm=S.canWrite,l=lab(),L=all(),act=L.filter(t=>t.status!=='done'),dn=L.filter(t=>t.status==='done');
+  return hl()+'<div class="card glow"><h2><span>Meta lab</span>'+(adm?'<button class="btn pri sm" data-lab="new" type="button">New experiment</button>':'')+'</h2>'+
+   '<p class="note" style="margin:0">Run as many draft experiments as you like at the same time. Tap one to open its results and add a game. Everyone on the team can view, only the admin can edit.</p></div>'+
+   (l.newOpen&&adm?formHtml():'')+
+   (L.length?(act.length?'<div class="lab-gh">Live experiments ('+act.length+')</div>'+act.map(cardHtml).join(''):'')+(dn.length?'<div class="lab-gh">Finished ('+dn.length+')</div>'+dn.map(cardHtml).join(''):''):'<div class="empty-lab">No experiments yet.'+(adm?' Tap New experiment to create the first one.':'')+'</div>')+compareHtml(L);
+}
 async function save(t){
   if(!S.db||!S.canWrite){H.toast('Sign in as admin to save.',1);return false}
   try{await S.db.doc('tryouts/'+t.id).set(t);const a=S.tryouts||(S.tryouts=[]),i=a.findIndex(x=>x.id===t.id);if(i<0)a.push(t);else a[i]=t;return true}
@@ -1473,42 +1490,41 @@ async function save(t){
 const canon=v=>{v=String(v||'').replace(/\s+/g,' ').trim().slice(0,30);return v?H.canonHero(v):''};
 async function click(e){
   const b=e.target.closest&&e.target.closest('[data-lab]');if(!b)return;
-  const a=b.dataset.lab,l=lab(),cur=()=>(S.tryouts||[]).find(x=>x.id===l.view);
-  const go=()=>H.renderStats();
-  if(a==='open'){l.view=b.dataset.id;l.confirmDel=null;go();return}
-  if(a==='back'){l.view='list';l.confirmDel=null;go();return}
-  if(!S.canWrite&&a!=='open'){return}
-  if(a==='new'){l.view='new';go();return}
+  const a=b.dataset.lab,l=lab(),box=b.closest('.lab-exp'),id=box&&box.dataset.id,t=id&&(S.tryouts||[]).find(x=>x.id===id),go=()=>H.renderStats();
+  const q=(k,root)=>(root||box||document).querySelector('[data-q="'+k+'"]');
+  if(a==='tog'&&box){const o=lab_o();o[id]=!o[id];box.classList.toggle('open',!!o[id]);b.setAttribute('aria-expanded',String(!!o[id]));return}
+  if(!S.canWrite)return;
+  if(a==='new'){l.newOpen=true;go();const n=document.querySelector('.lab-new [data-q=name]');if(n)n.focus();return}
+  if(a==='newclose'){l.newOpen=false;go();return}
   if(a==='create'){
-    const name=String($('#lab_name').value||'').trim().slice(0,60);
-    const draft=ROLES.map((r,i)=>{const raw=String((($('[data-ls=hero][data-i="'+i+'"]')||{}).value)||''),fx=!!($('[data-ls=flex][data-i="'+i+'"]')||{}).checked,pl=(($('[data-ls=player][data-i="'+i+'"]')||{}).value||'');
+    const f=b.closest('.lab-new'),name=String((q('name',f)||{}).value||'').trim().slice(0,60);
+    const draft=ROLES.map((r,i)=>{const raw=String(((f.querySelector('[data-ls=hero][data-i="'+i+'"]')||{}).value)||''),fx=!!(f.querySelector('[data-ls=flex][data-i="'+i+'"]')||{}).checked,pl=((f.querySelector('[data-ls=player][data-i="'+i+'"]')||{}).value||'');
       if(fx)return{role:r,hero:'',flex:true,pool:raw.split(',').map(canon).filter((v,j,x)=>v&&x.indexOf(v)===j).slice(0,8),player:pl};
       return{role:r,hero:canon(raw),player:pl}}).filter(d=>d.hero||d.flex);
     if(!name){H.toast('Give the experiment a name.',1);return}
     if(!draft.length){H.toast('Add at least one hero, or mark a lane as Flexible.',1);return}
-    const target=[0,5,10,20].includes(parseInt($('#lab_target').value,10))?parseInt($('#lab_target').value,10):0;
-    const t={id:'t'+H.uid(),name,hyp:String($('#lab_hyp').value||'').trim().slice(0,240),target,status:'active',created:new Date().toISOString(),draft,games:[]};
-    if(await save(t)){l.view=t.id;H.toast('Experiment created.');go()}return}
-  const t=cur();if(!t)return;
+    const tg=parseInt(q('target',f).value,10),target=[0,5,10,20].includes(tg)?tg:0;
+    const nt={id:'t'+H.uid(),name,hyp:String(q('hyp',f).value||'').trim().slice(0,240),target,status:'active',created:new Date().toISOString(),draft,games:[]};
+    if(await save(nt)){l.newOpen=false;lab_o()[nt.id]=true;H.toast('Experiment created.');go()}return}
+  if(!t)return;
   if(a==='addgame'){
-    const en=$$('[data-eh]').map(i=>canon(i.value)).filter((v,i,x)=>v&&x.indexOf(v)===i).slice(0,5);
-    const ctv=$('#lg_ct').value,ch=canon($('#lg_cth').value);
-    const fxIn=$$('[data-fx]'),fx={};fxIn.forEach(i=>{const v=canon(i.value);if(v)fx[i.dataset.fx]=v});
+    const en=[...box.querySelectorAll('[data-eh]')].map(i=>canon(i.value)).filter((v,i,x)=>v&&x.indexOf(v)===i).slice(0,5);
+    const ctv=q('ct').value,ch=canon(q('cth').value);
+    const fxIn=[...box.querySelectorAll('[data-fx]')],fx={};fxIn.forEach(i=>{const v=canon(i.value);if(v)fx[i.dataset.fx]=v});
     if(fxIn.length&&Object.keys(fx).length<fxIn.length){H.toast('Record which hero you played in each flexible lane.',1);return}
     if(en.length<5){H.toast('Record the full enemy draft: all 5 enemy heroes.',1);return}
     if(!ctv){H.toast('Say whether the enemy counter-picked your draft.',1);return}
-    const g={id:'g'+H.uid(),d:$('#lg_d').value||H.ymd(new Date()),res:b.dataset.res==='W'?'W':'L',en,ct:ctv==='yes',cth:ch?[ch]:[],fx,note:String($('#lg_note').value||'').trim().slice(0,120)};
+    const g={id:'g'+H.uid(),d:q('d').value||H.ymd(new Date()),res:b.dataset.res==='W'?'W':'L',en,ct:ctv==='yes',cth:ch?[ch]:[],fx,note:String(q('note').value||'').trim().slice(0,120)};
     const nt=Object.assign({},t,{games:(t.games||[]).concat([g])});
-    if(await save(nt)){const e2=evalT(nt);if(e2.target>0&&e2.n>=e2.target&&(t.games||[]).length<e2.target)H.toast('Target reached. Check the verdict below.');else H.toast('Game logged.');go()}return}
+    if(await save(nt)){const e2=evalT(nt);if(e2.target>0&&e2.n>=e2.target&&(t.games||[]).length<e2.target)H.toast('Target reached. Check the verdict.');else H.toast('Game logged.');go()}return}
   if(a==='delgame'){if(await save(Object.assign({},t,{games:(t.games||[]).filter(g=>g.id!==b.dataset.gid)}))){H.toast('Game removed.');go()}return}
-  if(a==='done'||a==='reopen'){if(await save(Object.assign({},t,{status:a==='done'?'done':'active'}))){go()}return}
+  if(a==='done'||a==='reopen'){if(await save(Object.assign({},t,{status:a==='done'?'done':'active'})))go();return}
   if(a==='delete'){
     if(l.confirmDel!==t.id){l.confirmDel=t.id;go();return}
-    try{await S.db.doc('tryouts/'+t.id).delete();S.tryouts=(S.tryouts||[]).filter(x=>x.id!==t.id);l.view='list';l.confirmDel=null;H.toast('Experiment deleted.');go()}catch(x){H.toast('Could not delete.',1)}
+    try{await S.db.doc('tryouts/'+t.id).delete();S.tryouts=(S.tryouts||[]).filter(x=>x.id!==t.id);l.confirmDel=null;H.toast('Experiment deleted.');go()}catch(x){H.toast('Could not delete.',1)}
   }
 }
 document.addEventListener('click',click);
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.classList&&e.target.classList.contains('lab-card')){e.preventDefault();click(e)}});
 Object.assign(H,{labHtml,evalTryout:evalT});
 })();
 
