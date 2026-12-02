@@ -398,8 +398,9 @@ input.chk,select.chk{border-color:var(--warn)!important;box-shadow:0 0 0 3px rgb
 .lab-h{margin:12px 0 6px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
 .lab-exp .mhead{grid-template-columns:auto minmax(0,1fr) auto auto}
 @media (max-width:860px){.lab-exp .mhead{grid-template-columns:auto minmax(0,1fr);align-items:start}.lab-exp .mhead .tg{display:none!important}.lab-exp .mhead>div:last-child{grid-column:1/-1;display:flex!important;justify-content:space-between!important;align-items:center;justify-items:unset!important;text-align:left!important;gap:8px}.lab-exp .mhead .lab-ic{width:36px;height:36px}.lab-exp .lab-chips{margin-top:6px}}
-.lab-form{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11px;color:var(--mute)}.lab-dots{display:inline-flex;gap:3px}.lab-dots i{width:10px;height:10px;border-radius:3px;display:block}.lab-dots i.w{background:#3ddc97}.lab-dots i.l{background:#ff6b6b}
+.lab-sumrow{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11px;color:var(--mute)}.lab-dots{display:inline-flex;gap:3px}.lab-dots i{width:10px;height:10px;border-radius:3px;display:block}.lab-dots i.w{background:#3ddc97}.lab-dots i.l{background:#ff6b6b}
 .lab-wl{display:inline-flex;align-items:baseline;gap:8px}.lab-wl>b{font-size:20px}.lab-rec{font-size:12px;color:var(--mute);letter-spacing:.04em}.lab-rec b{font-size:13px}
+@media (max-width:560px){.lab-sec th,.lab-sec td{padding:8px 5px;font-size:12px}.lab-sec .tw table{min-width:0;width:100%}}
 </style>
 <div id="sweep"></div><div id="curring"></div>
 <style>
@@ -541,7 +542,7 @@ window.claude={use:async n=>n==='db'?{collection,doc}:n==='user'?user:n==='downl
 
 /* ---- admin sign-in UI ---- */
 const css=document.createElement('style');
-css.textContent='#siteAuth{position:fixed;left:12px;bottom:12px;z-index:90;display:flex;gap:6px;flex-wrap:wrap}@media (max-width:860px){#siteAuth{position:absolute;left:auto;right:max(16px,env(safe-area-inset-right,0px));bottom:auto;top:calc(4px + env(safe-area-inset-top,0px));gap:3px;flex-direction:column;align-items:flex-end}#siteAuth button{font-size:9px;padding:4px 9px;letter-spacing:.08em}}'+
+css.textContent='#siteAuth{position:fixed;left:12px;bottom:12px;z-index:90;display:flex;gap:6px;flex-wrap:wrap}@media (max-width:860px){#siteAuth{position:static!important;flex:0 0 100%;order:-1;margin:0 0 -6px;justify-content:flex-end;flex-direction:row;gap:6px}#siteAuth button{font-size:9px;padding:5px 11px;letter-spacing:.08em}}'+
 '#siteAuth button{font:600 11px/1 inherit;letter-spacing:.12em;text-transform:uppercase;color:var(--silver,#d5dcea);background:rgba(10,16,32,.75);border:1px solid var(--line2,rgba(120,165,255,.3));border-radius:99px;padding:8px 14px;cursor:pointer;backdrop-filter:blur(8px)}'+
 '#siteAuth button:hover{border-color:var(--blue,#3da5ff);color:#fff}'+
 '#authBox{position:fixed;inset:0;z-index:400;display:none;place-items:center;background:rgba(2,4,10,.82);backdrop-filter:blur(8px);padding:16px}#authBox.on{display:grid}'+
@@ -561,6 +562,7 @@ async function refreshBtn(){
 }
 function mount(){
   document.body.appendChild(wrap);document.body.appendChild(box);refreshBtn();
+  const mq=window.matchMedia('(max-width:860px)'),place=()=>{const top=document.querySelector('.top');if(mq.matches&&top){if(wrap.parentNode!==top)top.insertBefore(wrap,top.firstChild)}else if(wrap.parentNode!==document.body)document.body.appendChild(wrap)};place();try{mq.addEventListener('change',place)}catch(e){mq.addListener&&mq.addListener(place)}
   showInstall();
 
   const vb=wrap.querySelector('#viewBtn');vb.textContent=VL[VM];vb.onclick=cycleView;
@@ -1475,7 +1477,7 @@ function bodyHtml(t){
 }
 function cardHtml(t){
   const e=evalT(t),open=!!lab_o()[t.id];
-  return '<div class="card match lab-exp'+(open?' open':'')+'" data-id="'+esc(t.id)+'"><button class="mhead" data-lab="tog" type="button" aria-expanded="'+open+'"><span class="lab-ic" aria-hidden="true">'+(t.status==='done'?'✓':'◈')+'</span><div class="t" style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t.name)+'</b><span class="lab-chips">'+chips(t)+'</span><span class="lab-form">'+(e.n?'<span class="lab-dots" aria-label="Last results">'+(t.games||[]).slice(-10).map(g=>'<i class="'+(g.res==='W'?'w':'l')+'"></i>').join('')+'</span><span class="lab-rec">Last '+Math.min(10,e.n)+' games</span>':'<span class="lab-rec">No games logged yet</span>')+'</span></div><div class="tg" style="display:flex;gap:6px"><span class="tag">'+(e.target>0?e.n+' / '+e.target:e.n+(e.n===1?' game':' games'))+'</span><span class="tag" style="color:'+(t.status==='done'?'var(--mute)':'#3ddc97')+'">'+(t.status==='done'?'Finished':'Live')+'</span></div><div style="text-align:right;display:grid;gap:4px;justify-items:end">'+(e.n?'<span class="lab-wl"><b>'+pc(e.wr)+'%</b><span class="lab-rec"><b style="color:#3ddc97">'+e.w+'W</b> <b style="color:#ff6b6b">'+e.l+'L</b></span></span>':'')+badge(e.key)+'</div></button><div class="mbody">'+bodyHtml(t)+'</div></div>';
+  return '<div class="card match lab-exp'+(open?' open':'')+'" data-id="'+esc(t.id)+'"><button class="mhead" data-lab="tog" type="button" aria-expanded="'+open+'"><span class="lab-ic" aria-hidden="true">'+(t.status==='done'?'✓':'◈')+'</span><div class="t" style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t.name)+'</b><span class="lab-chips">'+chips(t)+'</span><span class="lab-sumrow">'+(e.n?'<span class="lab-dots" aria-label="Last results">'+(t.games||[]).slice(-10).map(g=>'<i class="'+(g.res==='W'?'w':'l')+'"></i>').join('')+'</span><span class="lab-rec">Last '+Math.min(10,e.n)+' games</span>':'<span class="lab-rec">No games logged yet</span>')+'</span></div><div class="tg" style="display:flex;gap:6px"><span class="tag">'+(e.target>0?e.n+' / '+e.target:e.n+(e.n===1?' game':' games'))+'</span><span class="tag" style="color:'+(t.status==='done'?'var(--mute)':'#3ddc97')+'">'+(t.status==='done'?'Finished':'Live')+'</span></div><div style="text-align:right;display:grid;gap:4px;justify-items:end">'+(e.n?'<span class="lab-wl"><b>'+pc(e.wr)+'%</b><span class="lab-rec"><b style="color:#3ddc97">'+e.w+'W</b> <b style="color:#ff6b6b">'+e.l+'L</b></span></span>':'')+badge(e.key)+'</div></button><div class="mbody">'+bodyHtml(t)+'</div></div>';
 }
 function labHtml(){
   const adm=S.canWrite,l=lab(),L=all(),act=L.filter(t=>t.status!=='done'),dn=L.filter(t=>t.status==='done');
