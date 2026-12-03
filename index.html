@@ -1182,7 +1182,135 @@ async function shareSchedule(){
   };
 }
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-schedshare]'))shareSchedule()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){const md=$('#shareModal');if(md)md.classList.remove('on')}});
+/* ---------- Meta lab card (JPG) ---------- */
+function wrapLines(x,t,mw,max){const w=String(t).split(/\s+/),out=[];let l='';w.forEach(k=>{const n=l?l+' '+k:k;if(x.measureText(n).width>mw&&l){out.push(l);l=k}else l=n});if(l)out.push(l);if(out.length>max){out.length=max;out[max-1]=out[max-1].replace(/\s*\S*$/,'')+'…'}return out}
+async function buildLabCard(t){
+  try{await Promise.race([document.fonts.load('700 40px "Chakra Petch"'),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+  const e=H.evalTryout(t),VERC={progress:'#8d9bbd',relevant:'#3ddc97',promising:'#3da5ff',neutral:'#8d9bbd',weak:'#e9b95b',notrel:'#ff6b6b'},VERT={progress:'COLLECTING GAMES',relevant:'RELEVANT',promising:'PROMISING, NOT PROVEN',neutral:'NO EDGE DETECTED',weak:'LEANING WEAK',notrel:'NOT RELEVANT'};
+  const FAM='"Chakra Petch","Segoe UI",Arial,sans-serif',W=1080,Hh=1350,c=document.createElement('canvas');c.width=W;c.height=Hh;const x=c.getContext('2d');
+  let g=x.createLinearGradient(0,0,0,Hh);g.addColorStop(0,'#070b18');g.addColorStop(1,'#03050b');x.fillStyle=g;x.fillRect(0,0,W,Hh);
+  let r=x.createRadialGradient(540,300,20,540,300,720);r.addColorStop(0,'rgba(61,165,255,.22)');r.addColorStop(.5,'rgba(90,70,255,.10)');r.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=r;x.fillRect(0,0,W,Hh);
+  x.save();x.strokeStyle='rgba(120,165,255,.07)';x.lineWidth=1;for(let i=0;i<=W;i+=60){x.beginPath();x.moveTo(i,0);x.lineTo(i,Hh);x.stroke()}for(let j=0;j<=Hh;j+=60){x.beginPath();x.moveTo(0,j);x.lineTo(W,j);x.stroke()}x.restore();
+  x.strokeStyle='#3da5ff';x.globalAlpha=.7;x.lineWidth=3;x.strokeRect(28,28,W-56,Hh-56);x.globalAlpha=1;
+  const us=await loadImg(IMG_US);
+  x.save();x.beginPath();x.arc(98,100,44,0,7);x.closePath();x.fillStyle='#04060c';x.fill();if(us){x.clip();const k=Math.max(88/us.width,88/us.height),w=us.width*k,h=us.height*k;x.drawImage(us,98-w/2,100-h/2,w,h)}x.restore();x.beginPath();x.arc(98,100,48,0,7);x.lineWidth=5;x.strokeStyle='#3da5ff';x.stroke();
+  x.textAlign='left';x.fillStyle='#d5dcea';sp(x,'6px');x.font='700 30px '+FAM;x.fillText('ECLIPSE FORCE PRIME',162,92);x.fillStyle='#8d9bbd';x.font='600 20px '+FAM;sp(x,'8px');x.fillText('MOBILE LEGENDS · META LAB',162,126);
+  x.textAlign='center';sp(x,'10px');x.fillStyle='#3da5ff';x.shadowColor='#3da5ff';x.shadowBlur=30;x.font='700 66px '+FAM;x.fillText("TONIGHT'S DRAFT",540,250);x.shadowBlur=0;sp(x,'2px');x.fillStyle='#fff';fit(x,String(t.name||'').toUpperCase(),900,34,'700',FAM);x.fillText(String(t.name||'').toUpperCase(),540,300);sp(x,'0px');
+  const rr=(a,b,w,h,q)=>{x.beginPath();x.roundRect?x.roundRect(a,b,w,h,q):x.rect(a,b,w,h)};
+  const D=(t.draft||[]).slice(0,5),rh=92,y0=330;
+  D.forEach((d,i)=>{const y=y0+i*(rh+10),col=d.flex?'#e9b95b':'#3da5ff';
+    const pg=x.createLinearGradient(70,y,1010,y);pg.addColorStop(0,d.flex?'rgba(233,185,91,.16)':'rgba(61,165,255,.16)');pg.addColorStop(1,'rgba(255,255,255,.02)');x.fillStyle=pg;x.strokeStyle=col;x.lineWidth=2;rr(70,y,940,rh,16);x.fill();x.stroke();x.fillStyle=col;x.fillRect(70,y+16,6,rh-32);
+    x.textAlign='left';x.fillStyle=col;sp(x,'4px');x.font='700 24px '+FAM;x.fillText(String(d.role||'').toUpperCase(),100,y+56);sp(x,'0px');
+    const nm=d.flex?'FLEXIBLE'+(d.pool&&d.pool.length?' · '+d.pool.join(' / '):''):String(d.hero||'').toUpperCase();
+    x.fillStyle='#fff';fit(x,nm,560,44,'700',FAM);x.fillText(nm,250,y+60);
+    if(d.player){x.textAlign='right';x.fillStyle='#8d9bbd';fit(x,String(d.player).toUpperCase(),230,26,'600',FAM);x.fillText(String(d.player).toUpperCase(),986,y+56)}});
+  let y=y0+D.length*(rh+10)+10;
+  const pct=v=>Math.round(v*100)+'%',vc=e.key?VERC[e.key]:'#8d9bbd';
+  x.fillStyle='rgba(255,255,255,.04)';x.strokeStyle='rgba(120,165,255,.35)';x.lineWidth=2;rr(70,y,940,170,18);x.fill();x.stroke();
+  const cols=[['WIN RATE',e.n?pct(e.wr):'-'],['RECORD',e.w+'W  '+e.l+'L'],['LIKELY RANGE',e.n?Math.round(e.ci.lo*100)+'-'+Math.round(e.ci.hi*100)+'%':'-']];
+  cols.forEach((k,i)=>{const cx=70+940/6+i*940/3;x.textAlign='center';x.fillStyle='#8d9bbd';sp(x,'4px');x.font='600 19px '+FAM;x.fillText(k[0],cx,y+44);sp(x,'0px');x.fillStyle=i===0?vc:'#fff';x.font='700 58px '+FAM;x.fillText(k[1],cx,y+108)});
+  x.fillStyle='#8d9bbd';x.font='600 20px '+FAM;sp(x,'3px');x.fillText(e.n+' GAME'+(e.n===1?'':'S')+' PLAYED'+(t.status==='done'?' · FINISHED':' · LIVE'),540,y+148);sp(x,'0px');
+  y+=190;
+  x.textAlign='left';x.fillStyle=vc;sp(x,'4px');x.font='700 30px '+FAM;x.fillText('VERDICT: '+(e.key?VERT[e.key]:'NO GAMES YET'),90,y+34);sp(x,'0px');
+  const note=t.hyp?'Plan: '+t.hyp:(e.key&&H.labVerdict?H.labVerdict(e.key):'');
+  if(note){x.fillStyle='#d5dcea';x.font='500 25px '+FAM;wrapLines(x,note,900,2).forEach((l,i)=>x.fillText(l,90,y+72+i*34))}
+  const rec=(e.recurring||[]).slice(0,4);
+  if(rec.length){const yy=y+(note?150:80);x.fillStyle='#ff6b6b';sp(x,'3px');x.font='700 22px '+FAM;x.fillText('WATCH OUT FOR',90,yy);sp(x,'0px');x.fillStyle='#fff';x.font='600 26px '+FAM;wrapLines(x,rec.map(q=>q.h+' (lost '+q.l+')').join('  ·  '),900,2).forEach((l,i)=>x.fillText(l,90,yy+36+i*32))}
+  x.textAlign='center';x.fillStyle='rgba(213,220,234,.55)';sp(x,'6px');x.font='600 18px '+FAM;x.fillText('ECLIPSE FORCE PRIME · '+H.ymd(new Date()),540,1310);sp(x,'0px');
+  return c;
+}
+async function shareLab(t){
+  H.toast('Building the meta card…');
+  let c;try{c=await buildLabCard(t)}catch(e){H.toast('Could not draw the card.',1);return}
+  const url=c.toDataURL('image/jpeg',.92);
+  let md=$('#shareModal');if(!md){md=document.createElement('div');md.id='shareModal';md.className='modal';md.setAttribute('role','dialog');md.setAttribute('aria-label','Meta card');document.body.appendChild(md)}
+  md.innerHTML='<div class="sheet"><img id="shareImg" alt="Meta draft card" src="'+url+'"><div class="mact" style="justify-content:center"><button class="btn pri" id="shareSave" type="button">Download JPG</button><button class="btn" id="shareClose" type="button">Close</button></div><p class="note" style="text-align:center;margin:6px 0 0">1080 × 1350 · JPG · ready for WhatsApp</p></div>';
+  md.classList.add('on');
+  md.onclick=async ev=>{
+    if(ev.target===md||ev.target.id==='shareClose'){md.classList.remove('on');return}
+    if(ev.target.id==='shareSave'){
+      if(!S.cap.dl){H.toast('Downloads are not available here. Press and hold, or right-click the image, to save it.',1);return}
+      c.toBlob(async b=>{if(!b){H.toast('Could not create the image.',1);return}
+        try{await S.cap.dl.save({filename:'efp-meta-'+H.ymd(new Date())+'.jpg',data:b});H.toast('Meta card saved.')}catch(q){if(!q||q.code!=='declined')H.toast('Download was not saved. Press and hold the image to save it instead.',1)}},'image/jpeg',.92)}
+  };
+}
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-labshare]');if(!b)return;const box=b.closest('.lab-exp'),t=box&&(S.tryouts||[]).find(q=>q.id===box.dataset.id);if(t)shareLab(t)});
+
+
+/* ---------- Meta lab: pick several experiments and compile into JPG pages ---------- */
+const LABV={progress:['#8d9bbd','COLLECTING GAMES'],relevant:['#3ddc97','RELEVANT'],promising:['#3da5ff','PROMISING'],neutral:['#8d9bbd','NO EDGE YET'],weak:['#e9b95b','LEANING WEAK'],notrel:['#ff6b6b','NOT RELEVANT']};
+const labAll=()=>{const L=(S.tryouts||[]).slice().sort((a,b)=>String(b.created||'').localeCompare(String(a.created||'')));return L.filter(t=>t.status!=='done').concat(L.filter(t=>t.status==='done'))};
+async function buildLabPage(list,pg,pages){
+  try{await Promise.race([document.fonts.load('700 40px "Chakra Petch"'),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+  const FAM='"Chakra Petch","Segoe UI",Arial,sans-serif',W=1080,BH=290,GAP=14,Hh=330+list.length*(BH+GAP)+70,c=document.createElement('canvas');c.width=W;c.height=Hh;const x=c.getContext('2d');
+  let g=x.createLinearGradient(0,0,0,Hh);g.addColorStop(0,'#070b18');g.addColorStop(1,'#03050b');x.fillStyle=g;x.fillRect(0,0,W,Hh);
+  let r=x.createRadialGradient(540,300,20,540,300,720);r.addColorStop(0,'rgba(61,165,255,.22)');r.addColorStop(.5,'rgba(90,70,255,.10)');r.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=r;x.fillRect(0,0,W,Math.min(Hh,1100));
+  x.save();x.strokeStyle='rgba(120,165,255,.07)';x.lineWidth=1;for(let i=0;i<=W;i+=60){x.beginPath();x.moveTo(i,0);x.lineTo(i,Hh);x.stroke()}for(let j=0;j<=Hh;j+=60){x.beginPath();x.moveTo(0,j);x.lineTo(W,j);x.stroke()}x.restore();
+  x.strokeStyle='#3da5ff';x.globalAlpha=.7;x.lineWidth=3;x.strokeRect(28,28,W-56,Hh-56);x.globalAlpha=1;
+  const us=await loadImg(IMG_US);
+  x.save();x.beginPath();x.arc(98,100,44,0,7);x.closePath();x.fillStyle='#04060c';x.fill();if(us){x.clip();const k=Math.max(88/us.width,88/us.height),w=us.width*k,h=us.height*k;x.drawImage(us,98-w/2,100-h/2,w,h)}x.restore();x.beginPath();x.arc(98,100,48,0,7);x.lineWidth=5;x.strokeStyle='#3da5ff';x.stroke();
+  x.textAlign='left';x.fillStyle='#d5dcea';sp(x,'6px');x.font='700 30px '+FAM;x.fillText('ECLIPSE FORCE PRIME',162,92);x.fillStyle='#8d9bbd';x.font='600 20px '+FAM;sp(x,'8px');x.fillText('MOBILE LEGENDS · META LAB',162,126);
+  x.textAlign='center';sp(x,'10px');x.fillStyle='#3da5ff';x.shadowColor='#3da5ff';x.shadowBlur=30;x.font='700 66px '+FAM;x.fillText("TONIGHT'S META",540,250);x.shadowBlur=0;sp(x,'4px');x.fillStyle='#8d9bbd';x.font='600 20px '+FAM;x.fillText(list.length+(list.length===1?' DRAFT':' DRAFTS')+(pages>1?' · PAGE '+(pg+1)+' OF '+pages:'')+' · '+H.ymd(new Date()),540,296);sp(x,'0px');
+  const rr=(a,b,w,h,q)=>{x.beginPath();x.roundRect?x.roundRect(a,b,w,h,q):x.rect(a,b,w,h)};
+  list.forEach((t,i)=>{
+    const y=330+i*(BH+GAP),e=H.evalTryout(t),vc=e.key?LABV[e.key]:['#8d9bbd','NO GAMES YET'];
+    const pg2=x.createLinearGradient(70,y,1010,y);pg2.addColorStop(0,'rgba(61,165,255,.12)');pg2.addColorStop(1,'rgba(255,255,255,.02)');x.fillStyle=pg2;x.strokeStyle='rgba(61,165,255,.7)';x.lineWidth=2;rr(70,y,940,BH,18);x.fill();x.stroke();x.fillStyle=vc[0];x.fillRect(70,y+18,6,BH-36);
+    x.textAlign='left';x.fillStyle='#fff';fit(x,String(t.name||'').toUpperCase(),600,40,'700',FAM);x.fillText(String(t.name||'').toUpperCase(),96,y+50);
+    x.textAlign='right';x.fillStyle=vc[0];sp(x,'3px');x.font='700 22px '+FAM;x.fillText(vc[1],986,y+46);sp(x,'0px');
+    const D=(t.draft||[]).slice(0,5),cw=(900-40)/5;
+    D.forEach((d,k)=>{const cx=96+k*(cw+10)-6,col=d.flex?'#e9b95b':'#3da5ff';x.fillStyle='rgba(255,255,255,.05)';x.strokeStyle=col;x.globalAlpha=.9;x.lineWidth=1.5;rr(cx,y+72,cw,100,12);x.fill();x.stroke();x.globalAlpha=1;
+      x.textAlign='center';x.fillStyle=col;sp(x,'3px');x.font='700 17px '+FAM;x.fillText(String(d.role||'').toUpperCase(),cx+cw/2,y+96);sp(x,'0px');
+      x.fillStyle='#fff';
+      if(d.flex){x.font='700 19px '+FAM;const L2=wrapLines(x,'FLEX'+(d.pool&&d.pool.length?': '+d.pool.join(', '):''),cw-14,3);L2.forEach((l,q)=>x.fillText(l.toUpperCase(),cx+cw/2,y+122+q*22))}
+      else{fit(x,String(d.hero||'').toUpperCase(),cw-14,27,'700',FAM);x.fillText(String(d.hero||'').toUpperCase(),cx+cw/2,y+136)}
+      if(d.player&&!d.flex){x.fillStyle='#8d9bbd';fit(x,String(d.player).toUpperCase(),cw-14,15,'600',FAM);x.fillText(String(d.player).toUpperCase(),cx+cw/2,y+160)}});
+    const st=[['WIN RATE',e.n?Math.round(e.wr*100)+'%':'-'],['RECORD',e.w+'W '+e.l+'L'],['GAMES',String(e.n)]];
+    st.forEach((k,q)=>{const cx=96+q*210;x.textAlign='left';x.fillStyle='#8d9bbd';sp(x,'3px');x.font='600 15px '+FAM;x.fillText(k[0],cx,y+204);sp(x,'0px');x.fillStyle=q===0?vc[0]:'#fff';x.font='700 36px '+FAM;x.fillText(k[1],cx,y+240)});
+    const rec=(e.recurring||[]).slice(0,3);x.textAlign='right';
+    if(rec.length){x.fillStyle='#ff6b6b';sp(x,'2px');x.font='700 15px '+FAM;x.fillText('WATCH OUT FOR',986,y+204);sp(x,'0px');x.fillStyle='#fff';fit(x,rec.map(q=>q.h).join(' · ').toUpperCase(),330,22,'600',FAM);x.fillText(rec.map(q=>q.h).join(' · ').toUpperCase(),986,y+236)}
+    else if(t.hyp){x.fillStyle='#8d9bbd';x.font='500 19px '+FAM;const L3=wrapLines(x,t.hyp,330,2);L3.forEach((l,q)=>x.fillText(l,986,y+216+q*26))}
+    if(t.hyp&&rec.length){x.fillStyle='#8d9bbd';x.font='500 17px '+FAM;x.fillText(wrapLines(x,t.hyp,330,1)[0],986,y+266)}
+  });
+  x.textAlign='center';x.fillStyle='rgba(213,220,234,.55)';sp(x,'6px');x.font='600 18px '+FAM;x.fillText('ECLIPSE FORCE PRIME · META LAB',540,Hh-40);sp(x,'0px');
+  return c;
+}
+function saveCanvas(c,name,ok){
+  if(!S.cap.dl){H.toast('Downloads are not available here. Press and hold, or right-click the image, to save it.',1);return}
+  c.toBlob(async b=>{if(!b){H.toast('Could not create the image.',1);return}
+    try{await S.cap.dl.save({filename:name,data:b});H.toast(ok||'Saved.')}catch(q){if(!q||q.code!=='declined')H.toast('Download was not saved. Press and hold the image to save it instead.',1)}},'image/jpeg',.92)}
+function labPick(){
+  const L=labAll();if(!L.length){H.toast('No experiments to share yet.',1);return}
+  const live=L.filter(t=>t.status!=='done'),sel=new Set((live.length?live:L).map(t=>t.id));
+  let md=$('#labPick');if(!md){md=document.createElement('div');md.id='labPick';md.className='modal';md.setAttribute('role','dialog');md.setAttribute('aria-label','Choose experiments to share');document.body.appendChild(md)}
+  const draw=()=>{md.innerHTML='<div class="sheet" style="max-height:92vh;overflow:auto"><h3 style="margin:0 0 4px">Share meta as JPG</h3><p class="note" style="margin:0 0 12px">Choose which experiments go on the card. 4 per image; more are split into extra images.</p><div class="mact" style="margin:0 0 10px"><button class="btn sm" data-lp="all" type="button">Select all</button><button class="btn sm" data-lp="live" type="button">Live only</button><button class="btn sm" data-lp="none" type="button">Clear</button></div>'+
+    L.map(t=>{const e=H.evalTryout(t);return '<label class="lab-pick" style="display:flex;gap:12px;align-items:center;padding:12px;margin:0 0 8px;border:1px solid var(--line,rgba(120,165,255,.3));border-radius:12px;cursor:pointer"><input type="checkbox" data-lp-id="'+esc(t.id)+'"'+(sel.has(t.id)?' checked':'')+' style="width:22px;height:22px;flex:none"><span style="min-width:0;flex:1"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(t.name)+'</b><small style="color:var(--mute)">'+(t.status==='done'?'Finished':'Live')+' · '+e.n+(e.n===1?' game':' games')+(e.n?' · '+e.w+'W '+e.l+'L · '+Math.round(e.wr*100)+'%':'')+'</small></span></label>'}).join('')+
+    '<div class="mact" style="justify-content:center;margin-top:12px"><button class="btn pri" data-lp="go" type="button"'+(sel.size?'':' disabled')+'>Create JPG ('+sel.size+')</button><button class="btn" data-lp="close" type="button">Cancel</button></div></div>'};
+  draw();md.classList.add('on');
+  md.onchange=e=>{const i=e.target.dataset&&e.target.dataset.lpId;if(!i)return;e.target.checked?sel.add(i):sel.delete(i);const b=md.querySelector('[data-lp=go]');b.textContent='Create JPG ('+sel.size+')';b.disabled=!sel.size};
+  md.onclick=async e=>{
+    if(e.target===md){md.classList.remove('on');return}
+    const a=e.target.closest&&e.target.closest('[data-lp]');if(!a)return;const k=a.dataset.lp;
+    if(k==='close'){md.classList.remove('on');return}
+    if(k==='all'){L.forEach(t=>sel.add(t.id));draw();return}
+    if(k==='none'){sel.clear();draw();return}
+    if(k==='live'){sel.clear();L.filter(t=>t.status!=='done').forEach(t=>sel.add(t.id));draw();return}
+    if(k==='go'){
+      const pick=L.filter(t=>sel.has(t.id));if(!pick.length)return;
+      H.toast('Building the card…');
+      try{
+        const cs=[];if(pick.length===1)cs.push(await buildLabCard(pick[0]));else{const n=Math.ceil(pick.length/4);for(let i=0;i<n;i++)cs.push(await buildLabPage(pick.slice(i*4,i*4+4),i,n))}
+        md.classList.remove('on');showLabPages(cs)}catch(x){H.toast('Could not draw the card.',1)}}
+  };
+}
+function showLabPages(cs){
+  let md=$('#shareModal');if(!md){md=document.createElement('div');md.id='shareModal';md.className='modal';md.setAttribute('role','dialog');md.setAttribute('aria-label','Meta card');document.body.appendChild(md)}
+  md.innerHTML='<div class="sheet" style="max-height:94vh;overflow:auto">'+cs.map((c,i)=>'<img alt="Meta card '+(i+1)+'" src="'+c.toDataURL('image/jpeg',.92)+'" style="width:100%;height:auto;display:block;margin:0 0 8px"><div class="mact" style="justify-content:center;margin:0 0 16px"><button class="btn pri" data-pgsave="'+i+'" type="button">Download JPG'+(cs.length>1?' '+(i+1)+' of '+cs.length:'')+'</button></div>').join('')+'<div class="mact" style="justify-content:center"><button class="btn" id="shareClose" type="button">Close</button></div><p class="note" style="text-align:center;margin:6px 0 0">1080 px wide · JPG · ready for WhatsApp</p></div>';
+  md.classList.add('on');
+  md.onclick=e=>{if(e.target===md||e.target.id==='shareClose'){md.classList.remove('on');return}const b=e.target.closest&&e.target.closest('[data-pgsave]');if(b){const i=+b.dataset.pgsave;saveCanvas(cs[i],'efp-meta-'+H.ymd(new Date())+(cs.length>1?'-'+(i+1):'')+'.jpg','Meta card saved.')}};
+}
+document.addEventListener('click',ev=>{if(ev.target.closest&&ev.target.closest('[data-labpick]'))labPick()});
+
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){['#shareModal','#labPick'].forEach(k=>{const md=$(k);if(md)md.classList.remove('on')})}});
 Object.assign(H,{recordHtml,awards,titlesHtml,heroesHtml,shareCard,shareSchedule});
 })();
 
@@ -1473,7 +1601,7 @@ function bodyHtml(t){
    '<div class="lab-sec"><h3>Is it relevant? '+badge(e.key)+'</h3>'+(v?'<p style="margin:0 0 10px;font-weight:600">'+esc(v.s)+'</p>':'<p class="note">Log your first game to start the analysis.</p>')+(e.lines.length?'<ul class="lab-ul">'+e.lines.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+'</div>'+
    form+
    (fxs.length?'<div class="lab-sec"><h3>Flexible lanes</h3>'+(e.flex.length?'<div class="tw"><table><thead><tr><th>Lane</th><th>Hero played</th><th>Games</th><th>Win</th><th>Loss</th><th>Win rate</th></tr></thead><tbody>'+e.flex.map(x=>'<tr><td>'+esc(x.role)+'</td><td>'+esc(x.h)+'</td><td>'+x.n+'</td><td>'+x.w+'</td><td>'+x.l+'</td><td>'+pc(x.w/x.n)+'%</td></tr>').join('')+'</tbody></table></div><p class="note">Shows which hero worked in each flexible lane. Small counts are anecdotes, not proof.</p>':'<p class="note">Log games to see which hero worked in each flexible lane.</p>')+'</div>':'')+
-   '<div class="lab-sec"><h3>Enemy drafts</h3>'+er+'</div><div class="lab-sec"><h3>Game log</h3>'+(gl||'<p class="note">No games logged yet.</p>')+'</div>'+adminBtns;
+   '<div class="lab-sec"><h3>Enemy drafts</h3>'+er+'</div><div class="lab-sec"><h3>Game log</h3>'+(gl||'<p class="note">No games logged yet.</p>')+'</div><div class="mact" style="margin-top:12px"><button class="btn sm pri" data-labshare type="button">Share JPG</button></div>'+adminBtns;
 }
 function cardHtml(t){
   const e=evalT(t),open=!!lab_o()[t.id];
@@ -1481,7 +1609,7 @@ function cardHtml(t){
 }
 function labHtml(){
   const adm=S.canWrite,l=lab(),L=all(),act=L.filter(t=>t.status!=='done'),dn=L.filter(t=>t.status==='done');
-  return hl()+'<div class="card glow"><h2><span>Meta lab</span>'+(adm?'<button class="btn pri sm" data-lab="new" type="button">New experiment</button>':'')+'</h2>'+
+  return hl()+'<div class="card glow"><h2><span>Meta lab</span><span style="display:flex;gap:8px">'+(L.length?'<button class="btn sm" data-labpick type="button">Share JPG</button>':'')+(adm?'<button class="btn pri sm" data-lab="new" type="button">New experiment</button>':'')+'</span></h2>'+
    '<p class="note" style="margin:0">Run as many draft experiments as you like at the same time. Tap one to open its results and add a game. Everyone on the team can view, only the admin can edit.</p></div>'+
    (l.newOpen&&adm?formHtml():'')+
    (L.length?(act.length?'<div class="lab-gh">Live experiments ('+act.length+')</div>'+act.map(cardHtml).join(''):'')+(dn.length?'<div class="lab-gh">Finished ('+dn.length+')</div>'+dn.map(cardHtml).join(''):''):'<div class="empty-lab">No experiments yet.'+(adm?' Tap New experiment to create the first one.':'')+'</div>')+compareHtml(L);
@@ -1529,7 +1657,7 @@ async function click(e){
   }
 }
 document.addEventListener('click',click);
-Object.assign(H,{labHtml,evalTryout:evalT});
+Object.assign(H,{labHtml,evalTryout:evalT,labVerdict:k=>VER[k]?VER[k].s:''});
 })();
 
 (function(){
