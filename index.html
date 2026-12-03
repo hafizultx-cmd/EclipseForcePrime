@@ -647,12 +647,12 @@ const logoOf=m=>{const l=m&&m.logo;if(typeof l==='string'){if(l.indexOf('data:im
 function evalMatch(m){
   const g=Array.isArray(m.games)?m.games:[];let w=0,l=0;
   g.forEach(x=>{if(x.res==='W')w++;else if(x.res==='L')l++});
-  const bo=Math.max(1,num(m.bo,1)),need=Math.floor(bo/2)+1;
+  const bo=Math.max(1,num(m.bo,1)),st=!!m.st,need=st?1e9:Math.floor(bo/2)+1;
   const complete=g.length>0&&(w>=need||l>=need||g.length>=bo);
   const res=complete?(w>l?'W':w<l?'L':'D'):null;
   const late=toDate(m).getTime()<Date.now()-3*3600e3;
   const status=g.length===0?(late?'pending':'scheduled'):complete?'done':'live';
-  return{w,l,n:g.length,complete,res,status,bo};
+  return{w,l,n:g.length,complete,res,status,bo,st,key:(st?'s':'')+bo,boTxt:st?bo+' GAMES':'BO'+bo};
 }
 const eff=()=>S.sample?(S._sm||(S._sm=sampleData())):S.matches;
 const ordered=()=>eff().slice().sort((a,b)=>toDate(a)-toDate(b));
@@ -670,7 +670,7 @@ function compute(sub){
     T.played++;
     const ty=m.type==='comp'?'comp':'scrim',ok=((m.opp||'Unknown').trim()||'Unknown'),key=ok.toLowerCase();
     const O=T.opp[key]||(T.opp[key]=Object.assign(blank(),{name:ok,n:0}));
-    const B=T.bo[ev.bo]||(T.bo[ev.bo]=blank());
+    const B=T.bo[ev.key]||(T.bo[ev.key]=blank());
     O.n++;
     m.games.forEach(g=>{
       const win=g.res==='W';
@@ -759,7 +759,7 @@ function sampleData(){
   });
   return out;
 }
-S.H.HEROES=HEROES;S.H.BASE_HEROES=BASE_HEROES;S.H.applyHeroCfg=applyHeroCfg;S.H.heroCfg=()=>({extra:HCFG.extra.slice(),aliases:Object.assign({},HCFG.aliases),hidden:HCFG.hidden.slice()});S.H.canonHero=canonHero;S.H.fold=fold;S.H.lev=lev;S.H.splitList=splitList;S.H.eff=eff;S.H.compute=compute;S.H.insights=insights;S.H.sampleData=sampleData;S.H.evalMatch=evalMatch;S.H.ordered=ordered;S.H.players=players;
+S.H.HEROES=HEROES;S.H.BASE_HEROES=BASE_HEROES;S.H.applyHeroCfg=applyHeroCfg;S.H.heroCfg=()=>({extra:HCFG.extra.slice(),aliases:Object.assign({},HCFG.aliases),hidden:HCFG.hidden.slice()});S.H.canonHero=canonHero;S.H.fold=fold;S.H.lev=lev;S.H.splitList=splitList;S.H.eff=eff;S.H.compute=compute;S.H.insights=insights;S.H.sampleData=sampleData;S.H.evalMatch=evalMatch;S.H.boOf=m=>m&&m.st?Math.max(1,num(m.bo,3))+' GAMES':'BO'+Math.max(1,num(m&&m.bo,3));S.H.ordered=ordered;S.H.players=players;
 Object.assign(S.H,{uid,pad,ymd,toDate,dayName,niceDate,niceTime,initialsLogo,logoOf,DAYS,MONTHS,IMG_US,IMG_MAIN,IMG_FULL,COL,PCOL,ROLES,DEFAULT_ROSTER});
 window.__EFX=S;
 })();
@@ -797,7 +797,7 @@ function tagFor(m){const ev=evalMatch(m);
 const typeTag=m=>m.type==='comp'?'<span class="tag comp">Competition</span>':'<span class="tag scrim">Scrim</span>';
 function ccSub(c){const l=c&&H.ccLabel?H.ccLabel(c):'';return l?'<small class="cc">'+esc(l)+'</small>':''}
 function matchRow(m){const ev=evalMatch(m);
-  return '<div class="row"><img class="ic" src="'+esc(logoOf(m))+'" alt=""><div class="t"><b>vs '+esc(m.opp||'TBD')+'</b><span>'+esc(niceDate(m))+(m.time?' · '+esc(niceTime(m)):'')+' · '+(m.type==='comp'?'Competition':'Scrim')+' · BO'+ev.bo+'</span></div><div style="text-align:right;display:grid;gap:4px;justify-items:end">'+(ev.n?'<span class="score">'+ev.w+' – '+ev.l+'</span>':'')+tagFor(m)+'</div></div>'}
+  return '<div class="row"><img class="ic" src="'+esc(logoOf(m))+'" alt=""><div class="t"><b>vs '+esc(m.opp||'TBD')+'</b><span>'+esc(niceDate(m))+(m.time?' · '+esc(niceTime(m)):'')+' · '+(m.type==='comp'?'Competition':'Scrim')+' · '+ev.boTxt+'</span></div><div style="text-align:right;display:grid;gap:4px;justify-items:end">'+(ev.n?'<span class="score">'+ev.w+' – '+ev.l+'</span>':'')+tagFor(m)+'</div></div>'}
 function emptyBlock(){
   return '<div class="empty"><img src="'+H.IMG_FULL+'" alt="" style="width:150px;mix-blend-mode:screen;border-radius:12px"><b>Waiting for the first match</b><span>'+(S.admin?'Open Admin, add a match and it appears here and on every teammate\'s screen.':'Your captain has not scheduled a match yet. This page fills in live once they do.')+'</span><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">'+(S.admin?'<a class="btn pri" href="#admin" style="text-decoration:none">Schedule a match</a>':'')+'<button class="btn" data-act="sample">Preview with sample data</button></div></div>';
 }
@@ -808,7 +808,7 @@ function renderDashboard(){
   const past=ms.filter(m=>evalMatch(m).n>0).reverse().slice(0,5);
   let hero;
   if(next){const ev=evalMatch(next),ts=toDate(next).getTime();
-    hero='<h2><span>'+(ev.status==='live'?'Series in progress':'Next match')+'</span><span class="blue">'+esc(H.dayName(next.date))+'</span></h2><div class="hero"><div class="team"><img class="lg us" src="'+IMG_US+'" alt=""><b>Eclipse Force Prime</b>'+ccSub(H.TEAM_CC)+'</div><div class="vs">VS<small>BO'+ev.bo+'</small></div><div class="team"><img class="lg" src="'+esc(logoOf(next))+'" alt=""><b>'+esc(next.opp||'TBD')+'</b>'+ccSub(next.cc)+'</div></div>'+
+    hero='<h2><span>'+(ev.status==='live'?'Series in progress':'Next match')+'</span><span class="blue">'+esc(H.dayName(next.date))+'</span></h2><div class="hero"><div class="team"><img class="lg us" src="'+IMG_US+'" alt=""><b>Eclipse Force Prime</b>'+ccSub(H.TEAM_CC)+'</div><div class="vs">VS<small>'+ev.boTxt+'</small></div><div class="team"><img class="lg" src="'+esc(logoOf(next))+'" alt=""><b>'+esc(next.opp||'TBD')+'</b>'+ccSub(next.cc)+'</div></div>'+
     (ev.status==='live'?'<div class="meta"><span class="tag live">Live score '+ev.w+' – '+ev.l+'</span></div>':'<div class="countdown cd" data-ts="'+ts+'">'+cdBlocks(ts)+'</div>')+
     '<div class="meta">'+typeTag(next)+(next.event?'<span class="tag">'+esc(next.event)+'</span>':'')+'<span class="tag">'+esc(niceDate(next))+'</span>'+(next.time?'<span class="tag">'+esc(niceTime(next))+'</span>':'')+'</div>'+(H.ttRow?H.ttRow(next):'')+(H.remindBtns?H.remindBtns(next):'')+'<div class="mact"><button class="btn sm gold" data-schedshare type="button">Share schedule</button></div>';
   } else hero='<h2><span>Next match</span></h2><div class="empty"><b>No upcoming match</b><span>'+(S.admin?'Add one in the Admin console.':'Nothing scheduled yet.')+'</span></div>';
@@ -820,7 +820,7 @@ function renderDashboard(){
    '<div class="card kpi"><small>Team KDA</small><div class="v gold" data-count="'+f2(T.kda)+'" data-dec="2">'+f2(T.kda)+'</div><div class="d">'+T.k+' / '+T.d+' / '+T.a+'</div></div>'+
    '<div class="card kpi"><small>MVP leader</small><div class="v" style="font-size:clamp(16px,2.4vw,22px)">'+(mv&&mv.mvp?esc(mv.name):'—')+'</div><div class="d">'+(mv&&mv.mvp?mv.mvp+' MVP award'+(mv.mvp>1?'s':''):'No MVP recorded yet')+'</div></div></div>';
   const ins=insights(T).slice(0,5);
-  const tkI=[];if(next)tkI.push('NEXT · vs '+(next.opp||'TBD')+' · '+niceDate(next)+(next.time?' '+niceTime(next):'')+' · BO'+evalMatch(next).bo);
+  const tkI=[];if(next)tkI.push('NEXT · vs '+(next.opp||'TBD')+' · '+niceDate(next)+(next.time?' '+niceTime(next):'')+' · '+evalMatch(next).boTxt);
   past.slice(0,3).forEach(m=>{const e=evalMatch(m);tkI.push((e.res==='W'?'WIN':e.res==='L'?'LOSS':'LIVE')+' '+e.w+'–'+e.l+' · vs '+(m.opp||'TBD'))});
   if(T.games)tkI.push('RECORD · '+T.sw+'W '+T.sl+'L series · '+T.gw+'–'+T.gl+' games · KDA '+f2(T.kda));
   if(T.streak.n>=2)tkI.push((T.streak.r==='W'?'WIN':'LOSS')+' STREAK · '+T.streak.n);
@@ -857,7 +857,7 @@ function draftLine(g){
 function matchCard(m){
   const ev=evalMatch(m),open=S.openId===m.id;
   const games=(m.games||[]).map((g,i)=>'<div class="game"><h3><span>Game '+(i+1)+'</span><span class="tag '+(g.res==='W'?'win':'loss')+'">'+(g.res==='W'?'Victory':'Defeat')+'</span>'+(num(g.min)?'<span>'+num(g.min)+' min</span>':'')+(g.mvp?'<span class="gold">MVP '+esc((players().find(p=>p.id===g.mvp)||{}).name||'')+'</span>':'')+'</h3>'+gameTable(g)+'</div>').join('');
-  return '<div class="card match'+(open?' open':'')+'" data-id="'+esc(m.id)+'"><button class="mhead" data-tog="'+esc(m.id)+'" aria-expanded="'+open+'"><img class="ic" src="'+esc(logoOf(m))+'" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover;background:#000;border:1px solid var(--line2)"><div class="t" style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">vs '+esc(m.opp||'TBD')+(m.cc?' '+esc(flagOf(m.cc)):'')+'</b><span style="font-size:12px;color:var(--mute)">'+esc(niceDate(m))+(m.time?' · '+esc(niceTime(m)):'')+(m.cc&&ccName(m.cc)?' · '+esc(ccName(m.cc)):'')+(m.event?' · '+esc(m.event):'')+'</span></div><div class="tg" style="display:flex;gap:6px">'+H.typeTag(m)+'<span class="tag">BO'+ev.bo+'</span></div><div style="text-align:right;display:grid;gap:4px;justify-items:end">'+(ev.n?'<span class="score">'+ev.w+' – '+ev.l+'</span>':'')+H.tagFor(m)+'</div></button>'+
+  return '<div class="card match'+(open?' open':'')+'" data-id="'+esc(m.id)+'"><button class="mhead" data-tog="'+esc(m.id)+'" aria-expanded="'+open+'"><img class="ic" src="'+esc(logoOf(m))+'" alt="" style="width:46px;height:46px;border-radius:50%;object-fit:cover;background:#000;border:1px solid var(--line2)"><div class="t" style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">vs '+esc(m.opp||'TBD')+(m.cc?' '+esc(flagOf(m.cc)):'')+'</b><span style="font-size:12px;color:var(--mute)">'+esc(niceDate(m))+(m.time?' · '+esc(niceTime(m)):'')+(m.cc&&ccName(m.cc)?' · '+esc(ccName(m.cc)):'')+(m.event?' · '+esc(m.event):'')+'</span></div><div class="tg" style="display:flex;gap:6px">'+H.typeTag(m)+'<span class="tag">'+ev.boTxt+'</span></div><div style="text-align:right;display:grid;gap:4px;justify-items:end">'+(ev.n?'<span class="score">'+ev.w+' – '+ev.l+'</span>':'')+H.tagFor(m)+'</div></button>'+
   '<div class="mbody">'+ttRow(m)+(m.notes?'<p class="note" style="margin:12px 0 0">'+esc(m.notes)+'</p>':'')+(games||'<div class="note" style="margin-top:12px">No games recorded yet.</div>')+
   (ev.n?'':remindBtns(m))+(ev.n?'<div class="mact"><button class="btn sm gold" data-share="'+esc(m.id)+'">Share result card</button></div>':'')+(S.admin?'<div class="mact"><button class="btn sm" data-edit="'+esc(m.id)+'">Edit match</button><button class="btn sm pri" data-res="'+esc(m.id)+'">'+(ev.n?'Edit result':'Enter result')+'</button><button class="btn sm bad" data-del="'+esc(m.id)+'">Delete</button></div>':'')+'</div></div>';
 }
@@ -867,7 +867,7 @@ const SITE_URL=()=>(window.EFP_SITE?location.origin+'/':'');
 function icsEsc(t){return String(t||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/([,;])/g,'\\$1')}
 function stampLocal(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00'}
 function matchWindow(m){const a=toDate(m),mins=Math.min(240,Math.max(45,(num(m.bo,3))*50));return[a,new Date(a.getTime()+mins*60000)]}
-function matchTitle(m){return 'Eclipse Force Prime vs '+(m.opp||'TBD')+' (BO'+num(m.bo,3)+(m.type==='comp'?', competition':', scrim')+')'}
+function matchTitle(m){return 'Eclipse Force Prime vs '+(m.opp||'TBD')+' ('+H.boOf(m)+(m.type==='comp'?', competition':', scrim')+')'}
 function matchDesc(m){return [m.event?('Event: '+m.event):'',(m.cc&&ccName(m.cc))?('Opponent country: '+ccName(m.cc)):'',m.notes?('Notes: '+m.notes):'',(m.tt&&ttUrl(m.tt))?('Scout the opponent: '+ttUrl(m.tt)):'','Be online 15 minutes before the start.'].filter(Boolean).join('\n')}
 function buildIcs(m){
   const[a,b]=matchWindow(m),now=new Date(),z=d=>d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+'T'+pad(d.getUTCHours())+pad(d.getUTCMinutes())+pad(d.getUTCSeconds())+'Z';
@@ -989,12 +989,12 @@ function overviewHtml(T){
    '<tr style="font-weight:700"><td>Team</td><td></td><td>'+T.games+'</td><td>'+T.k+'</td><td>'+T.d+'</td><td>'+T.a+'</td><td>'+f2(T.kda)+'</td><td colspan="3"></td><td>'+pct(T.gw,T.games)+'%</td><td></td><td>'+(T.mn||'—')+'</td><td>'+(T.sv||'—')+'</td></tr></tbody></table></div>';
   const ty=(k,l)=>{const o=T.type[k],g=o.gw+o.gl;return'<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>'+l+'</b><span>Series '+o.sw+'–'+o.sl+' · Games '+o.gw+'–'+o.gl+'</span>'+wlBar(o.gw,o.gl)+'</div><div class="score">'+(g?pct(o.gw,g)+'%':'—')+'</div></div>'};
   const opp=Object.values(T.opp).sort((a,b)=>(b.gw+b.gl)-(a.gw+a.gl)).slice(0,8);
-  const bo=Object.keys(T.bo).sort((a,b)=>a-b);
+  const bo=Object.keys(T.bo).sort((a,b)=>parseInt(a.replace('s',''))-parseInt(b.replace('s',''))||a.length-b.length);
   const avgDur=T.dur.length?T.dur.reduce((a,b)=>a+b,0)/T.dur.length:0;
   const mvpMax=Math.max(1,...ps.map(p=>p.mvp));
   return H.recordHtml(T)+'<div class="card glow stack"><h2><span>Player performance</span><span class="blue">all recorded games</span></h2>'+tbl+'</div>'+
   '<div class="grid g2 stack"><div class="card"><h2><span>Player comparison</span></h2>'+radar(T)+'</div><div class="card"><h2><span>MVP count</span></h2>'+hbars(ps.map((p,i)=>({n:p.name,v:p.mvp,c:'linear-gradient(90deg,#e9b95b,#ff9a4d)'})),mvpMax)+'<div class="sep"></div><h2><span>KDA ranking</span></h2>'+hbars(ps.map(p=>({n:p.name,v:p.kda})),null,f2)+'</div></div>'+
-  '<div class="grid g2 stack"><div class="card"><h2><span>Scrim vs competition</span></h2><div class="rows">'+ty('scrim','Scrims')+ty('comp','Competitions')+'</div>'+(bo.length?'<div class="sep"></div><h2><span>By format</span></h2><div class="rows">'+bo.map(k=>{const o=T.bo[k];return'<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>Best of '+k+'</b><span>Series '+o.sw+'–'+o.sl+'</span>'+wlBar(o.gw,o.gl)+'</div><div class="score">'+pct(o.gw,o.gw+o.gl)+'%</div></div>'}).join('')+'</div>':'')+(avgDur?'<div class="sep"></div><div class="note">Average game length <b style="color:var(--text)">'+f1(avgDur)+' min</b> over '+T.dur.length+' timed games.</div>':'')+'</div>'+
+  '<div class="grid g2 stack"><div class="card"><h2><span>Scrim vs competition</span></h2><div class="rows">'+ty('scrim','Scrims')+ty('comp','Competitions')+'</div>'+(bo.length?'<div class="sep"></div><h2><span>By format</span></h2><div class="rows">'+bo.map(k=>{const o=T.bo[k];return'<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>'+(k[0]==='s'?k.slice(1)+' games straight':'Best of '+k)+'</b><span>Series '+o.sw+'–'+o.sl+'</span>'+wlBar(o.gw,o.gl)+'</div><div class="score">'+pct(o.gw,o.gw+o.gl)+'%</div></div>'}).join('')+'</div>':'')+(avgDur?'<div class="sep"></div><div class="note">Average game length <b style="color:var(--text)">'+f1(avgDur)+' min</b> over '+T.dur.length+' timed games.</div>':'')+'</div>'+
   '<div class="card"><h2><span>Head to head</span><span class="blue">games won – lost</span></h2><div class="rows">'+(opp.map(o=>'<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>'+esc(o.name)+'</b><span>'+o.n+' series · '+o.sw+'W '+o.sl+'L</span>'+wlBar(o.gw,o.gl)+'</div><div class="score">'+o.gw+'–'+o.gl+'</div></div>').join(''))+'</div></div></div>'+
   '<div class="card stack"><h2><span>Momentum</span><span class="blue">cumulative game win rate</span></h2>'+H.lineChart(H.cumulative(T.seq),'lg2')+'</div>';
 }
@@ -1099,7 +1099,7 @@ async function buildCard(m){
   x.fillStyle='#fff';x.font='700 140px '+FAM;x.shadowColor='rgba(61,165,255,.6)';x.shadowBlur=30;x.fillText(ev.w+' – '+ev.l,540,512);x.shadowBlur=0;
   x.fillStyle='#d5dcea';fit(x,'ECLIPSE FORCE PRIME',320,32,'700',FAM);x.fillText('ECLIPSE FORCE PRIME',185,650);
   const on=(m.opp||'OPPONENT').toUpperCase();fit(x,on,320,32,'700',FAM);x.fillText(on,895,650);
-  sp(x,'4px');x.fillStyle='#8d9bbd';x.font='600 24px '+FAM;x.fillText('BO'+ev.bo+' · '+(m.type==='comp'?'COMPETITION':'SCRIM')+' · '+niceDate(m).toUpperCase(),540,725);
+  sp(x,'4px');x.fillStyle='#8d9bbd';x.font='600 24px '+FAM;x.fillText(ev.boTxt+' · '+(m.type==='comp'?'COMPETITION':'SCRIM')+' · '+niceDate(m).toUpperCase(),540,725);
   if(m.event){fit(x,m.event.toUpperCase(),900,24,'600',FAM);x.fillStyle='#e9b95b';x.fillText(m.event.toUpperCase(),540,762)}sp(x,'0px');
   /* game chips */
   const gs=m.games||[],cw=Math.min(150,Math.floor((W-160-(gs.length-1)*14)/Math.max(1,gs.length))),tot=gs.length*cw+(gs.length-1)*14;let gx=(W-tot)/2;
@@ -1158,7 +1158,7 @@ async function buildSchedCard(L){
     x.fillStyle=col;x.fillRect(70,y+18,6,rh-36);
     x.textAlign='left';x.fillStyle=col;sp(x,'4px');x.font='700 22px '+FAM;x.fillText(niceDate(m).toUpperCase(),104,y+40);sp(x,'0px');
     x.fillStyle='#fff';fit(x,'VS '+(m.opp||'TBA').toUpperCase(),640,46,'700',FAM);x.fillText('VS '+(m.opp||'TBA').toUpperCase(),104,y+92);
-    const meta=[comp?'COMPETITION':'SCRIM','BO'+(m.bo||1)].concat(m.event?[m.event.toUpperCase()]:[]).concat(m.cc&&H.ccLabel?[H.ccLabel(m.cc).replace(/[\u{1F1E6}-\u{1F1FF}]/gu,'').trim().toUpperCase()]:[]).join('  ·  ');
+    const meta=[comp?'COMPETITION':'SCRIM',H.boOf(m)].concat(m.event?[m.event.toUpperCase()]:[]).concat(m.cc&&H.ccLabel?[H.ccLabel(m.cc).replace(/[\u{1F1E6}-\u{1F1FF}]/gu,'').trim().toUpperCase()]:[]).join('  ·  ');
     x.fillStyle='#8d9bbd';sp(x,'2px');fit(x,meta,640,20,'600',FAM);x.fillText(meta,104,y+126);sp(x,'0px');
     x.textAlign='right';x.fillStyle='#fff';x.font='700 54px '+FAM;x.fillText(m.time?H.niceTime(m):'TBA',982,y+88);});
   if(L.length>show.length){x.textAlign='center';x.fillStyle='#8d9bbd';x.font='600 22px '+FAM;sp(x,'4px');x.fillText('+ '+(L.length-show.length)+' MORE MATCH'+(L.length-show.length>1?'ES':''),540,330+6*(rh+12)+22);sp(x,'0px')}
@@ -1363,7 +1363,7 @@ function summaryHtml(){
   if(d.topKill)hi.push('<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>'+esc(d.topKill.name)+'</b><span>Most kills</span></div><div class="score">'+d.topKill.k+'</div></div>');
   if(d.man||d.sav)hi.push('<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>Badges</b><span>Maniac / Savage this period</span></div><div class="score">'+d.man+' / '+d.sav+'</div></div>');
   const hc='<div class="card"><h2><span>Highlights</span><span class="blue">'+esc(d.r.label)+'</span></h2><div class="rows" style="gap:8px">'+hi.join('')+'</div></div>';
-  const mc='<div class="card"><h2><span>Matches</span></h2><div class="rows" style="gap:8px">'+d.res.map(x=>{const e=x.ev,m=x.m,c=e.complete?e.res:'';return'<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>vs '+esc(m.opp||'TBD')+'</b><span>'+esc(niceDate(m))+' · BO'+e.bo+' · '+(m.type==='comp'?'competition':'scrim')+(e.complete?'':' · in progress')+'</span></div><div class="score '+(c==='W'?'up':c==='L'?'dn':'')+'">'+e.w+'–'+e.l+'</div></div>'}).join('')+'</div></div>';
+  const mc='<div class="card"><h2><span>Matches</span></h2><div class="rows" style="gap:8px">'+d.res.map(x=>{const e=x.ev,m=x.m,c=e.complete?e.res:'';return'<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div class="t"><b>vs '+esc(m.opp||'TBD')+'</b><span>'+esc(niceDate(m))+' · '+e.boTxt+' · '+(m.type==='comp'?'competition':'scrim')+(e.complete?'':' · in progress')+'</span></div><div class="score '+(c==='W'?'up':c==='L'?'dn':'')+'">'+e.w+'–'+e.l+'</div></div>'}).join('')+'</div></div>';
   const pt='<div class="card stack"><h2><span>Players</span></h2><div class="tw"><table><thead><tr><th>Player</th><th>Games</th><th>W–L</th><th>K / D / A</th><th>KDA</th><th>MVP</th></tr></thead><tbody>'+d.pl.slice().sort((a,b)=>b.g-a.g||b.kda-a.kda).map(p=>'<tr><td><b>'+esc(p.name)+'</b></td><td>'+p.g+'</td><td><span class="up">'+p.w+'</span>–<span class="dn">'+p.l+'</span></td><td>'+p.k+' / '+p.d+' / '+p.a+'</td><td>'+f2(p.kda)+'</td><td>'+p.mvp+'</td></tr>').join('')+'</tbody></table></div></div>';
   const act='<div class="mact" style="margin:14px 0"><button class="btn pri" type="button" data-sumshare="1">Share summary card</button><a class="btn" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center" href="https://wa.me/?text='+encodeURIComponent(sumText(d))+'">Share text on WhatsApp</a></div>';
   return chips+act+k+'<div class="grid g2 stack">'+hc+mc+'</div>'+pt;
@@ -1676,7 +1676,7 @@ function fMatch(){
   '<div class="field"><label for="f_date">Date</label><input id="f_date" type="date" value="'+esc(m.date)+'"></div>'+
   '<div class="field"><label for="f_time">Kick-off (24h)</label><input id="f_time" type="time" value="'+esc(m.time)+'"></div>'+
   '<div class="field"><label for="f_type">Type</label><select id="f_type">'+opts([['scrim','Scrim'],['comp','Competition']],m.type)+'</select></div>'+
-  '<div class="field"><label for="f_bo">Best of</label><select id="f_bo">'+opts([[1,'BO1'],[3,'BO3'],[5,'BO5'],[7,'BO7']],m.bo)+'</select></div>'+
+  '<div class="field"><label for="f_bo">Best of</label><select id="f_bo">'+opts([[1,'BO1'],[3,'BO3'],[5,'BO5'],[7,'BO7'],['s3','3 games straight'],['s4','4 games straight'],['s5','5 games straight']],(m.st?'s':'')+m.bo)+'</select></div>'+
   '<div class="field"><label for="f_opp">Opponent name</label><input id="f_opp" value="'+esc(m.opp)+'" maxlength="60" placeholder="Team name"></div>'+
   '<div class="field"><label for="f_event">Event / tournament (optional)</label><input id="f_event" value="'+esc(m.event)+'" maxlength="80"></div></div>'+
   '<div class="field" style="margin-top:12px"><label for="f_logo">Opponent logo</label><div class="logo-up"><img id="logoPrev" src="'+esc(logoOf(m))+'" alt=""><input id="f_logo" type="file" accept="image/*"><button class="btn sm" id="logoClr" type="button">Remove</button></div><span class="note">Resized to 200 px and stored with the match. Without a logo the opponent\'s initials are shown.</span></div>'+
@@ -1726,10 +1726,10 @@ function collectQ(){
 }
 function fResult(){
   const ms=ordered().reverse(),r=S.res;
-  const sel='<div class="field"><label for="r_match">Match</label><select id="r_match"><option value="">Choose a match</option>'+ms.map(m=>'<option value="'+esc(m.id)+'"'+(r&&r.id===m.id?' selected':'')+'>'+esc(m.date+' · vs '+(m.opp||'TBD')+' · BO'+m.bo)+'</option>').join('')+'</select></div>';
+  const sel='<div class="field"><label for="r_match">Match</label><select id="r_match"><option value="">Choose a match</option>'+ms.map(m=>'<option value="'+esc(m.id)+'"'+(r&&r.id===m.id?' selected':'')+'>'+esc(m.date+' · vs '+(m.opp||'TBD')+' · '+H.boOf(m))+'</option>').join('')+'</select></div>';
   if(!r)return'<div class="card glow"><h2><span>Record a result</span></h2>'+sel+'<p class="note">Choose a match, then enter each game with its MVP and every player\'s K / D / A. The series result, KDA totals, MVP count and win rates update everywhere.</p></div>';
   const m=S.matches.find(x=>x.id===r.id);
-  return '<div class="card glow"><h2><span>Result · vs '+esc(m?m.opp:'')+'</span><span class="blue">BO'+(m?m.bo:'')+'</span></h2>'+sel+(S.quick?'<div class="note" style="margin-bottom:10px">Type each player\'s <b>K/D/A</b> (like 5/2/8). Leave a player blank if they did not play. Tap Win or Loss for each game.</div>'+r.games.map(quickEd).join(''):r.games.map(gameEd).join(''))+'<datalist id="heroList">'+H.HEROES.map(h=>'<option value="'+esc(h)+'">').join('')+'</datalist><input type="file" id="scanFile" accept="image/*" hidden><div class="mact"><button class="btn" id="addGame" type="button">+ Add game</button><button class="btn" id="qkMode" type="button">'+(S.quick?'Full form (heroes, badges, draft)':'Quick entry')+'</button>'+(S.cap.ai&&!S.quick?'<button class="btn gold" data-scan="new" type="button">+ Game from screenshot</button>':'')+'<button class="btn pri" id="saveRes" type="button">Save result</button></div></div>';
+  return '<div class="card glow"><h2><span>Result · vs '+esc(m?m.opp:'')+'</span><span class="blue">'+(m?H.boOf(m):'')+'</span></h2>'+sel+(S.quick?'<div class="note" style="margin-bottom:10px">Type each player\'s <b>K/D/A</b> (like 5/2/8). Leave a player blank if they did not play. Tap Win or Loss for each game.</div>'+r.games.map(quickEd).join(''):r.games.map(gameEd).join(''))+'<datalist id="heroList">'+H.HEROES.map(h=>'<option value="'+esc(h)+'">').join('')+'</datalist><input type="file" id="scanFile" accept="image/*" hidden><div class="mact"><button class="btn" id="addGame" type="button">+ Add game</button><button class="btn" id="qkMode" type="button">'+(S.quick?'Full form (heroes, badges, draft)':'Quick entry')+'</button>'+(S.cap.ai&&!S.quick?'<button class="btn gold" data-scan="new" type="button">+ Game from screenshot</button>':'')+'<button class="btn pri" id="saveRes" type="button">Save result</button></div></div>';
 }
 const LINK=window.EFP_SITE?location.origin+'/':'https://claude.ai/artifact/8GBDAeJtxGEBPw57Vr7Vzr';
 function fRoster(){
@@ -1761,7 +1761,7 @@ function renderAdmin(){
   wire(el);
 }
 function collectMatch(){
-  const m=S.edit;m.date=$('#f_date').value;m.time=$('#f_time').value||'20:00';m.type=$('#f_type').value;m.bo=num($('#f_bo').value,3);m.opp=$('#f_opp').value.trim();m.event=$('#f_event').value.trim();m.notes=$('#f_notes').value.trim();m.tt=$('#f_tt')?$('#f_tt').value.trim():'';m.cc=$('#f_cc')?$('#f_cc').value:'';return m}
+  const m=S.edit;m.date=$('#f_date').value;m.time=$('#f_time').value||'20:00';m.type=$('#f_type').value;{const v=String($('#f_bo').value);m.st=v[0]==='s';m.bo=num(v.replace('s',''),3)}m.opp=$('#f_opp').value.trim();m.event=$('#f_event').value.trim();m.notes=$('#f_notes').value.trim();m.tt=$('#f_tt')?$('#f_tt').value.trim():'';m.cc=$('#f_cc')?$('#f_cc').value:'';return m}
 function collectRes(){return S.quick?collectQ():(collectFull(),true)}
 function collectFull(){
   S.res.games=$$('.game[data-g]').map(gd=>{const g={res:$('[data-k=res]',gd).value,min:$('[data-k=min]',gd).value,mvp:$('[data-k=mvp]',gd).value,st:{}};
@@ -2030,7 +2030,7 @@ document.addEventListener('click',e=>{const t=e.target&&e.target.id;
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='bkFile'&&e.target.files[0])H.backupRead(e.target.files[0])});
 H.exportCsv=async()=>{
   const rows=[['Date','Day','Type','Event','Opponent','BO','Game','Result','Minutes','Player','Role','Hero','K','D','A','MVP']];
-  ordered().forEach(m=>(m.games||[]).forEach((g,i)=>players().forEach(p=>{const s=(g.st||{})[p.id];if(!s)return;rows.push([m.date,H.dayName(m.date),m.type==='comp'?'Competition':'Scrim',m.event||'',m.opp||'',m.bo,i+1,g.res==='W'?'Win':'Loss',g.min||'',p.name,p.role,s.h||'',num(s.k),num(s.d),num(s.a),g.mvp===p.id?'Yes':''])})));
+  ordered().forEach(m=>(m.games||[]).forEach((g,i)=>players().forEach(p=>{const s=(g.st||{})[p.id];if(!s)return;rows.push([m.date,H.dayName(m.date),m.type==='comp'?'Competition':'Scrim',m.event||'',m.opp||'',H.boOf(m),i+1,g.res==='W'?'Win':'Loss',g.min||'',p.name,p.role,s.h||'',num(s.k),num(s.d),num(s.a),g.mvp===p.id?'Yes':''])})));
   if(rows.length<2){H.toast('No recorded games to export yet.',1);return}
   const csv='﻿'+rows.map(r=>r.map(c=>{c=String(c);return/[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\n');
   if(!S.cap.dl){H.toast('Downloads are not available in this view.',1);return}
